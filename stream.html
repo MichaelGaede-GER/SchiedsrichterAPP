@@ -175,6 +175,10 @@
   .b-name.p1{background:linear-gradient(90deg,#a9cdff,#7db0ff);justify-content:flex-start}
   .b-name.p2{background:linear-gradient(270deg,#a9cdff,#7db0ff);justify-content:flex-end}
   .b-nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* zu langer Name: Vorname / Nachname untereinander (fitBoardNames) */
+  .b-nm.two{display:flex;flex-direction:column;justify-content:center;line-height:1.02}
+  .b-nm.two>span{overflow:hidden;text-overflow:ellipsis}
+  .b-name.p2 .b-nm.two{align-items:flex-end;text-align:right}
   .b-fl{display:inline-block;width:9vh;height:6vh;background-size:cover;background-position:center;border-radius:.5vh;box-shadow:0 0 0 1px rgba(0,0,0,.25);flex:0 0 auto}
   .b-scores{position:absolute;top:22vh;left:2vw;right:2vw;bottom:12vh;display:flex;gap:1.6vw}
   .b-box{flex:1 1 0;border-radius:1.8vh;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
@@ -308,7 +312,7 @@ function setStage(h){
 function render(){
   setBg();
   const d=liveState();
-  if(VIEW==='scoreboard'){ setStage(viewDisplay(d)); tickCountdowns(); document.title=cText(); return; }
+  if(VIEW==='scoreboard'){ if(setStage(viewDisplay(d))) fitBoardNames(); tickCountdowns(); document.title=cText(); return; }
   // Match beendet -> Match-Over-Anzeige (0-10s), danach Endstatus + nächste Spiele
   if(d && d.mstatus==='finished'){
     const at=finishAtOf();
@@ -523,6 +527,40 @@ function dispBoard(d){
     ${bDecision(d) || bTimer(d) || bBall(d)}
   </div>`;
 }
+// ---- Lange Namen auf der Court-Anzeige: nie „…“ ----
+// 1) Schrift bis max. 20 % verkleinern – beide Namen gleich groß
+// 2) reicht das nicht: dieser Name zweizeilig (Vorname / Nachname) in möglichst großer Schrift
+function splitNameBal(t){
+  const w=String(t).trim().split(/\s+/); if(w.length<2) return [t,''];
+  let best=null;
+  for(let k=1;k<w.length;k++){ const a=w.slice(0,k).join(' '), b=w.slice(k).join(' '), sc=Math.max(a.length,b.length);
+    if(!best||sc<best[0]) best=[sc,a,b]; }
+  return [best[1],best[2]];
+}
+function fitBoardNames(){
+  const els=[...document.querySelectorAll('#stage .d-board .b-nm')]; if(!els.length) return;
+  const vh=window.innerHeight/100, base=6.4*vh, minOne=base*0.8, maxTwo=5.2*vh, minTwo=2.6*vh;
+  const fits=el=>el.classList.contains('two') ? [...el.children].every(c=>c.scrollWidth<=c.clientWidth+1) : el.scrollWidth<=el.clientWidth+1;
+  // Ausgangszustand: einzeilig in Normalgröße
+  els.forEach(el=>{ if(!el.dataset.t) el.dataset.t=el.textContent; el.classList.remove('two'); el.textContent=el.dataset.t; el.style.fontSize=base+'px'; });
+  // größte einzeilige Größe je Name (≤ Normalgröße)
+  const one=els.map(el=>{ if(fits(el)) return base;
+    let f=Math.min(base, base*el.clientWidth/el.scrollWidth*0.98);
+    el.style.fontSize=f+'px'; while(!fits(el) && f>minTwo){ f-=0.5; el.style.fontSize=f+'px'; }
+    return f; });
+  const single=els.filter((el,i)=>one[i]>=minOne);
+  const common=single.length ? Math.min(...els.map((el,i)=>one[i]).filter(f=>f>=minOne)) : base;
+  els.forEach((el,i)=>{
+    if(one[i]>=minOne){ el.style.fontSize=common+'px'; return; }           // A: leicht verkleinert, einzeilig
+    const [a,b]=splitNameBal(el.dataset.t);                                 // B: zweizeilig
+    if(!b){ el.style.fontSize=Math.max(minTwo,one[i])+'px'; return; }
+    el.classList.add('two'); el.innerHTML=`<span>${escS(a)}</span><span>${escS(b)}</span>`;
+    let f=Math.min(maxTwo, common); el.style.fontSize=f+'px';
+    while(!fits(el) && f>minTwo){ f-=0.5; el.style.fontSize=f+'px'; }
+  });
+}
+window.addEventListener('resize',()=>{ if(VIEW==='scoreboard') requestAnimationFrame(fitBoardNames); });
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(()=>{ if(VIEW==='scoreboard') fitBoardNames(); });
 function viewDisplay(d){
   const active = d && (d.mstatus==='warmup'||d.mstatus==='playing'||d.mstatus==='between');
   if(active){ LASTDONE=null; return dispBoard(d); }
