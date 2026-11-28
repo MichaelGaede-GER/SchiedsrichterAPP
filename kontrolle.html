@@ -143,7 +143,7 @@ function scoreLine(st){ if(!st) return '—';
   return (g.length?g.join(' '):'') + cur || '0:0'; }
 function ago(ms){ if(!ms) return '—'; const s=Math.max(0,Math.round((Date.now()-ms)/1000));
   return s<60?(s+' s'):(s<3600?(Math.floor(s/60)+' min'):(Math.floor(s/3600)+' h')); }
-function fmt(s){ s=Math.max(0,Math.round(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+function fmt(s){ s=Math.max(0,Math.ceil(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
 function flagUrl(code, region){
   try{ const r=(typeof regionFlagUrl==='function')?regionFlagUrl(region,80):''; if(r) return r; }catch(e){}
   if(!code) return ''; let c=String(code).toLowerCase().trim();
@@ -363,8 +363,12 @@ function patchGrid(g, parts){
 }
 function tick(){
   document.querySelectorAll('[data-ago]').forEach(e=>{ const v=Number(e.getAttribute('data-ago')); e.textContent=ago(v); });
+  tickTimers();
+}
+// Timer-Uhren: häufig prüfen, nur bei Sekundenwechsel schreiben -> jede Sekunde gleich lang
+function tickTimers(){
   document.querySelectorAll('[data-tend]').forEach(e=>{ const end=Number(e.getAttribute('data-tend')), l=e.getAttribute('data-tlabel')||'';
-    e.textContent=(l?l+' ':'')+fmt((end-Date.now())/1000); });
+    const t=(l?l+' ':'')+fmt((end-Date.now())/1000); if(e.textContent!==t) e.textContent=t; });
 }
 function toggleCtrl(k){ const key=findKey(k); if(OPEN.has(key)) OPEN.delete(key); else OPEN.add(key); render(); }
 function findKey(k){ return buildCards().map(c=>c.key).find(x=>x.replace(/'/g,'')===k) || k; }
@@ -446,7 +450,8 @@ let _rT=null; function renderSoon(){ if(_rT) return; _rT=setTimeout(()=>{ _rT=nu
   initChannel();
   Store.subscribeAll(loadSoon);
   await load();
-  setInterval(tick, 1000);            // Uhren + „vor X s“
+  setInterval(tick, 1000);            // „vor X s“
+  setInterval(tickTimers, 100);       // Timer-Uhren sekundengenau
   setInterval(render, 3000);          // Signal-Frische / Zeitüberschreitungen neu bewerten
   setInterval(load, 30000);           // Sicherheitsnetz, falls ein Realtime-Event verloren geht
 })();

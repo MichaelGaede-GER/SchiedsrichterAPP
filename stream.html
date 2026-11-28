@@ -63,8 +63,9 @@
   .sbframe{background:rgba(10,14,22,.88);border:1px solid rgba(255,255,255,.12);border-radius:26px;padding:34px 64px;
     display:flex;flex-direction:column;align-items:center;gap:14px;box-shadow:0 24px 90px rgba(0,0,0,.55);max-width:92vw}
   .sbframe .sb-logo{height:auto;width:auto;max-height:64px;max-width:280px;object-fit:contain;margin-bottom:2px}
-  .sbframe .sb-players{font-size:34px;font-weight:900;color:#fff;text-align:center;line-height:1.15;white-space:nowrap}
-  .sbframe .sb-vs{color:#9fb3cc;font-size:.62em;font-weight:700}
+  .sbframe .sb-players{font-size:34px;font-weight:900;color:#fff;text-align:center;line-height:1.15;white-space:nowrap;
+    display:flex;flex-direction:column;align-items:center;gap:2px}
+  .sbframe .sb-vs{color:#9fb3cc;font-size:.62em;font-weight:700;line-height:1}
   .sbframe .sb-sets{display:flex;gap:28px;justify-content:center;flex-wrap:wrap;font-size:88px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;line-height:1}
   .sbframe .sb-timer{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:8px}
   .sbframe .sb-timer span{font-size:20px;font-weight:800;letter-spacing:.22em;color:#9fb3cc}
@@ -296,44 +297,43 @@ function setBg(){
   el.style.background=bg; bd.style.background=bg;
 }
 
+// Bühne nur neu aufbauen, wenn sich das HTML wirklich geändert hat – sonst flackert die Anzeige
+// bei jeder Datenabfrage. Laufende Timer-Sekunden stehen NICHT im HTML (setzt tickCountdowns()).
+let _stageHtml='';
+function setStage(h){
+  const st=document.getElementById('stage');
+  if(h===_stageHtml && st.firstElementChild) return false;
+  st.innerHTML=h; _stageHtml=h; return true;
+}
 function render(){
   setBg();
-  const stage=document.getElementById('stage');
   const d=liveState();
-  if(VIEW==='scoreboard'){
-    // Nur neu aufbauen, wenn sich wirklich etwas geändert hat (sonst flackert die ganze Anzeige jede Sekunde).
-    // Die Timer-Sekunden stehen NICHT im HTML – die setzt tickBoardTimer() direkt im Textknoten.
-    const h=viewDisplay(d);
-    if(h!==_dispHtml || !stage.firstElementChild){ stage.innerHTML=h; _dispHtml=h; }
-    tickBoardTimer();
-    document.title=cText(); return;
-  }
-  _dispHtml='';
+  if(VIEW==='scoreboard'){ setStage(viewDisplay(d)); tickCountdowns(); document.title=cText(); return; }
   // Match beendet -> Match-Over-Anzeige (0-10s), danach Endstatus + nächste Spiele
   if(d && d.mstatus==='finished'){
     const at=finishAtOf();
     if(Date.now()-at < 5000){
       // 0-5s: Endstand kurz weiter zeigen (keine Gewinner-Einzelmeldung)
-      if(VIEW==='fullscore') stage.innerHTML=viewFull(d);
-      else if(VIEW==='modern') stage.innerHTML=viewModern(d);
-      else if(VIEW==='psaline'){ stage.innerHTML=viewPsa(d); requestAnimationFrame(adjustPsa); }
-      else stage.innerHTML=viewScore(d);
+      if(VIEW==='fullscore') setStage(viewFull(d));
+      else if(VIEW==='modern') setStage(viewModern(d));
+      else if(VIEW==='psaline'){ if(setStage(viewPsa(d))) requestAnimationFrame(adjustPsa); }
+      else setStage(viewScore(d));
     } else {
-      stage.innerHTML = viewMatchOver(d);
+      setStage(viewMatchOver(d));
     }
     document.title=cText()+' – Match Over';
     paintTimer(); return;
   }
   if(!d){
     // kein laufendes Match -> Vorschau der kommenden Spiele auf diesem Court
-    stage.innerHTML = viewUpcoming();
+    setStage(viewUpcoming());
     paintTimer(); return;
   }
   document.title=cText()+' – '+VIEW;
   if(VIEW==='psaline'){ renderPsaLayers(d); paintTimer(); return; }
-  else if(VIEW==='fullscore') stage.innerHTML=viewFull(d);
-  else if(VIEW==='modern') stage.innerHTML=viewModern(d);
-  else stage.innerHTML=viewScore(d);
+  else if(VIEW==='fullscore') setStage(viewFull(d));
+  else if(VIEW==='modern') setStage(viewModern(d));
+  else setStage(viewScore(d));
   paintTimer();
 }
 
@@ -427,23 +427,36 @@ function bTimer(d){
   const t=d.timer; if(!t || !t.running) return '';
   const c=bTimerCalc(t, Date.now()); if(!c) return '';
   const hint = (c.lab==='WARM-UP' && warmHintOn(d)) ? `<div class="b-hint">${escS(WARM_HINT)}</div>` : '';
-  // Laufender Timer: Sekunden werden flüssig von tickBoardTimer() gesetzt (nicht über das HTML)
+  // Laufender Timer: Sekunden werden flüssig von tickCountdowns() gesetzt (nicht über das HTML)
   if(t.endsAt) return `<div class="b-timer" data-ends="${Number(t.endsAt)}" data-raw="${escS(String(t.label||'')).replace(/"/g,'&quot;')}"><div class="b-tl">${escS(c.lab)}</div><div class="b-tv"></div>${hint}</div>`;
   return `<div class="b-timer"><div class="b-tl">${escS(c.lab)}</div><div class="b-tv">${fmtT(c.sec)}</div>${hint}</div>`;
 }
-// Countdown der Court-Anzeige: läuft mit der Bildwiederholrate und schreibt nur, wenn sich die Sekunde ändert
-let _dispHtml='';
-function tickBoardTimer(){
-  const box=document.querySelector('#stage .b-timer[data-ends]'); if(!box) return;
-  const c=bTimerCalc({ endsAt:Number(box.dataset.ends), label:box.dataset.raw||'' }, Date.now());
-  const txt=fmtT(c?c.sec:0);
-  const tv=box.querySelector('.b-tv');
-  if(tv && tv.textContent!==txt) tv.textContent=txt;
-  const tl=box.querySelector('.b-tl');
-  if(c && tl && tl.textContent!==c.lab) tl.textContent=c.lab;
+// ===== Countdown-Takt für ALLE Timer dieser Seite =====
+// Läuft mit der Bildwiederholrate, schreibt aber nur, wenn sich die angezeigte Sekunde ändert.
+// Dadurch wechselt jede Sekunde exakt im 1-s-Raster – unabhängig von Datenabfragen und Neuaufbau.
+function tickCountdowns(){
+  const now=Date.now();
+  // 1) Court-Anzeige: großer Kasten (inkl. Aufwärm-Aufteilung 4:00 + 1:00)
+  const box=document.querySelector('#stage .b-timer[data-ends]');
+  if(box){
+    const c=bTimerCalc({ endsAt:Number(box.dataset.ends), label:box.dataset.raw||'' }, now);
+    const tv=box.querySelector('.b-tv'), txt=fmtT(c?c.sec:0);
+    if(tv && tv.textContent!==txt) tv.textContent=txt;
+    const tl=box.querySelector('.b-tl');
+    if(c && tl && tl.textContent!==c.lab) tl.textContent=c.lab;
+  }
+  // 2) PSA-Line: Satzpause-Block
+  document.querySelectorAll('#stage .sb-timer b[data-ends]').forEach(el=>{
+    const txt=fmtT(Math.ceil((Number(el.dataset.ends)-now)/1000));
+    if(el.textContent!==txt) el.textContent=txt;
+  });
+  // 3) Banner oben (Aufwärmen / Satzpause / Timeout)
+  paintTimer();
+  // 4) PSA-Line: Ein-/Ausblenden der Satzpause exakt zur Sekunde
+  if(VIEW==='psaline') psaPhaseApply(false);
 }
-(function boardLoop(){ tickBoardTimer(); requestAnimationFrame(boardLoop); })();
-setInterval(tickBoardTimer,250);   // Absicherung, falls requestAnimationFrame gedrosselt wird
+(function cdLoop(){ try{ tickCountdowns(); }catch(e){} requestAnimationFrame(cdLoop); })();
+setInterval(()=>{ try{ tickCountdowns(); }catch(e){} },250);   // Absicherung, falls requestAnimationFrame gedrosselt wird
 function bDecision(d){
   const decs=d.decisions||[]; if(!decs.length) return '';
   const last=decs[decs.length-1];
@@ -557,7 +570,7 @@ function fmtT(s){ s=Math.max(0,s|0); return Math.floor(s/60)+':'+String(s%60).pa
 function timerInfo(){
   const d=liveState(); if(!d||!d.timer) return null;
   const t=d.timer; let left;
-  if(t.running && t.endsAt){ left=Math.round((t.endsAt-Date.now())/1000); if(left<=0) return null; }
+  if(t.running && t.endsAt){ left=Math.ceil((t.endsAt-Date.now())/1000); if(left<=0) return null; }
   else if(!t.running && t.sec>0){ left=t.sec; }   // pausiert
   else return null;
   let label=t.label||'Timer';
@@ -569,12 +582,14 @@ function paintTimer(){
   const info=timerInfo();
   const hidePsaBreak = (VIEW==='psaline' && MATCH && MATCH.state && MATCH.state.status==='between'); // Satzpause: Timer steckt im zentralen Block
   // Court-Anzeige (scoreboard): Timer nur groß in der Mitte, kein Banner oben
-  if(!info || hidePsaBreak || VIEW==='scoreboard'){ el.style.display='none'; return; }
-  el.style.display='flex';
+  if(!info || hidePsaBreak || VIEW==='scoreboard'){ if(el.style.display!=='none') el.style.display='none'; return; }
+  if(el.style.display!=='flex') el.style.display='flex';
   const hint = warmHintOn(liveState()) ? `<span class="hint">${escS(WARM_HINT)}</span>` : '';
-  el.innerHTML=`<span class="lbl">${info.label}${info.paused?' · Pause':''}</span><span class="clk">${fmtT(info.left)}</span>${hint}`;
+  const head=`<span class="lbl">${info.label}${info.paused?' · Pause':''}</span>`, txt=fmtT(info.left);
+  // Nur die Sekunden-Zahl ändern; Banner nur neu aufbauen, wenn sich Beschriftung/Hinweis ändern
+  if(el.dataset.head!==head+hint){ el.innerHTML=`${head}<span class="clk">${txt}</span>${hint}`; el.dataset.head=head+hint; return; }
+  const clk=el.querySelector('.clk'); if(clk && clk.textContent!==txt) clk.textContent=txt;
 }
-setInterval(paintTimer,1000);
 
 function setCols(d,who){
   // Sätze (abgeschlossene Spiele) für Spieler 'who' + evtl. leere Kästen bis bestOf
@@ -658,27 +673,33 @@ function psaPhaseApply(immediate){
 function viewSetBreak(d){
   const sets=(d.games||[]).map(g=>`<span class="sb-set">${g.p1}-${g.p2}</span>`).join('');
   const logo=(SET&&SET.logoUrl)?`<img class="sb-logo" src="${SET.logoUrl}" alt="">`:'';
-  const t=d.timer; let rem=0;
-  if(t&&t.endsAt) rem=Math.max(0,Math.round((t.endsAt-Date.now())/1000));
-  else if(t&&typeof t.sec==='number') rem=Math.max(0,t.sec);
-  const mm=Math.floor(rem/60), ss=String(rem%60).padStart(2,'0');
+  const t=d.timer;
+  // laufend: Sekunden setzt tickCountdowns(); pausiert: fester Wert
+  const clk = (t&&t.running&&t.endsAt) ? `<b data-ends="${Number(t.endsAt)}"></b>`
+            : `<b>${fmtT((t&&typeof t.sec==='number')?t.sec:0)}</b>`;
   return `<div class="sbwrap"><div class="sbframe">
     ${logo}
-    <div class="sb-players">${escS(d.p1raw)} <span class="sb-vs">vs</span> ${escS(d.p2raw)}</div>
+    <div class="sb-players"><span>${escS(d.p1raw)}</span><span class="sb-vs">vs</span><span>${escS(d.p2raw)}</span></div>
     ${sets?`<div class="sb-sets">${sets}</div>`:''}
-    <div class="sb-timer"><span>SATZPAUSE</span><b>${mm}:${ss}</b></div>
+    <div class="sb-timer"><span>SATZPAUSE</span>${clk}</div>
   </div></div>`;
 }
 function renderPsaLayers(d){
   const stage=document.getElementById('stage');
   let ly1=document.getElementById('lyPsa'), ly2=document.getElementById('lyFs');
   const fresh=(!ly1||!ly2);
+  const hPsa=viewPsa(d), hFs=viewSetBreak(d);
   if(fresh){
-    stage.innerHTML = `<div id="lyFs" class="psafade">${viewSetBreak(d)}</div><div id="lyPsa" class="psafade">${viewPsa(d)}</div>`;
+    stage.innerHTML = `<div id="lyFs" class="psafade">${hFs}</div><div id="lyPsa" class="psafade">${hPsa}</div>`;
+    _stageHtml='';                                   // Bühne wurde hier direkt beschrieben
+    ly1=document.getElementById('lyPsa'); ly2=document.getElementById('lyFs');
+    ly1.dataset.h=hPsa; ly2.dataset.h=hFs;
+    requestAnimationFrame(adjustPsa);
   } else {
-    ly1.innerHTML=viewPsa(d); ly2.innerHTML=viewSetBreak(d);
+    if(ly1.dataset.h!==hPsa){ ly1.innerHTML=hPsa; ly1.dataset.h=hPsa; requestAnimationFrame(adjustPsa); }
+    if(ly2.dataset.h!==hFs){ ly2.innerHTML=hFs; ly2.dataset.h=hFs; }
   }
-  requestAnimationFrame(adjustPsa);
+  tickCountdowns();
   psaPhaseApply(fresh);
 }
 
@@ -816,7 +837,6 @@ function startAuthed(){
 })();
 setInterval(()=>{ if(VIEW==='fullscore') render(); },30000); // Uhr aktualisieren
 setInterval(()=>{ const d=liveState(); if(d && d.mstatus==='between') render(); }, 1000); // Satzpause: Countdown im Block / 15s-Halt
-setInterval(()=>{ if(VIEW==='psaline') psaPhaseApply(false); }, 300); // PSA-Line: Pausen-Fade (PSA <-> Fullscore, 3000ms)
 setInterval(()=>{ const s=MATCH&&MATCH.state; if((s&&s.status==='finished') || !MATCH) render(); },1000); // Match-Over-Übergang & Vorschau
 setInterval(()=>{ if(VIEW!=='scoreboard') return; const d=liveState();
   const dec=d&&d.decisions&&d.decisions.length?d.decisions[d.decisions.length-1]:null;

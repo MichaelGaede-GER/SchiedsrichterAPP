@@ -985,10 +985,11 @@ function tickInjury(){
     else if(el.dataset.endsat){ s=Math.ceil((parseInt(el.dataset.endsat,10)-now)/1000); }
     if(s==null) return;
     s=Math.max(0,s);
-    el.textContent = String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+    const t=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+    if(el.textContent!==t) el.textContent=t;                     // nur bei Sekundenwechsel schreiben
   });
 }
-setInterval(tickInjury, 1000);
+setInterval(tickInjury, 100);   // häufig prüfen -> Sekunden wechseln pünktlich, nicht im zufälligen 1-s-Raster
 function checkMissing(){
   const N=Math.max(0, MISS_CHECK||0);
   const miss=upcomingMissing(N); MISSING_ACTIVE=miss.length>0;
@@ -1280,16 +1281,16 @@ function updateSchedTimers(){
   const now=Date.now();
   document.querySelectorAll('.autoin[data-eligat]').forEach(el=>{
     const at=Number(el.getAttribute('data-eligat'))||0;
-    let rem=Math.round((at-now)/1000);
-    if(rem<=0){ el.textContent='▶ jetzt auf den Court'; el.classList.add('ready'); return; }
+    let rem=Math.ceil((at-now)/1000);
+    if(rem<=0){ if(!el.classList.contains('ready')){ el.textContent='▶ jetzt auf den Court'; el.classList.add('ready'); } return; }
     const d=new Date(at), hh=String(d.getHours()).padStart(2,'0'), mi=String(d.getMinutes()).padStart(2,'0');
     let t;
     if(rem>=3600){ const h=Math.floor(rem/3600), m2=Math.floor((rem%3600)/60); t=h+':'+String(m2).padStart(2,'0')+' h'; }
     else { t=Math.floor(rem/60)+':'+String(rem%60).padStart(2,'0'); }
-    el.textContent=`🕐 Court in ${t} · ab ${hh}:${mi}`;
+    const txt=`🕐 Court in ${t} · ab ${hh}:${mi}`; if(el.textContent!==txt) el.textContent=txt;
   });
 }
-setInterval(updateSchedTimers, 1000);
+setInterval(updateSchedTimers, 250);
 let IMPORT_FLAGS={};
 function fkey(ev,rd,nr){ const n=String(nr==null?'':nr).replace(/^#+/,'').trim(); if(!n) return null;
   const N=s=>String(s==null?'':s).toLowerCase().replace(/\s+/g,' ').trim(); return N(ev)+'|'+N(rd)+'|'+n; }
