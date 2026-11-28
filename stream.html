@@ -300,7 +300,15 @@ function render(){
   setBg();
   const stage=document.getElementById('stage');
   const d=liveState();
-  if(VIEW==='scoreboard'){ stage.innerHTML=viewDisplay(d); document.title=cText(); return; }
+  if(VIEW==='scoreboard'){
+    // Nur neu aufbauen, wenn sich wirklich etwas geändert hat (sonst flackert die ganze Anzeige jede Sekunde).
+    // Die Timer-Sekunden stehen NICHT im HTML – die setzt tickBoardTimer() direkt im Textknoten.
+    const h=viewDisplay(d);
+    if(h!==_dispHtml || !stage.firstElementChild){ stage.innerHTML=h; _dispHtml=h; }
+    tickBoardTimer();
+    document.title=cText(); return;
+  }
+  _dispHtml='';
   // Match beendet -> Match-Over-Anzeige (0-10s), danach Endstatus + nächste Spiele
   if(d && d.mstatus==='finished'){
     const at=finishAtOf();
@@ -403,19 +411,39 @@ function warmHintOn(d){
   const T=warmTotalS(), fin=Math.min(60,T), p1=Math.ceil(Math.max(0,T-fin)/2);
   return sec > T-p1;                                  // noch in der ersten Hälfte
 }
-function bTimer(d){
-  const t=d.timer; if(!t || !t.running) return '';
+// Restsekunden + Beschriftung zu einem Zeitpunkt. Math.ceil (wie jede Countdown-Uhr):
+// 1:30 steht volle 1 s, 0:00 erst beim tatsächlichen Ende – jede Sekunde gleich lang.
+function bTimerCalc(t, now){
   let sec=null;
-  if(t.endsAt) sec=Math.round((t.endsAt-Date.now())/1000);
+  if(t.endsAt) sec=Math.ceil((t.endsAt-now)/1000);
   else if(typeof t.sec==='number') sec=t.sec;
-  if(sec==null || sec<0) return '';
+  if(sec==null || sec<0) return null;
   const L=String(t.label||'');
   let lab=/aufwärm|warm/i.test(L)?'WARM-UP':(/satzpause|interval|pause/i.test(L)?'GAME INTERVAL':(/verletz|injury|blut|physio|angemess|ausrüst/i.test(L)?'INJURY TIME':(L.toUpperCase()||'TIMER')));
   if(lab==='WARM-UP'){ const w=warmSplit(sec); sec=w.sec; if(w.last) lab='SPIELBEGINN IN'; }   // 4:00 Aufwärmen, dann 1:00
-  const mm=Math.floor(sec/60), ss=String(sec%60).padStart(2,'0');
-  const hint = (lab==='WARM-UP' && warmHintOn(d)) ? `<div class="b-hint">${escS(WARM_HINT)}</div>` : '';
-  return `<div class="b-timer"><div class="b-tl">${escS(lab)}</div><div class="b-tv">${mm}:${ss}</div>${hint}</div>`;
+  return { lab, sec };
 }
+function bTimer(d){
+  const t=d.timer; if(!t || !t.running) return '';
+  const c=bTimerCalc(t, Date.now()); if(!c) return '';
+  const hint = (c.lab==='WARM-UP' && warmHintOn(d)) ? `<div class="b-hint">${escS(WARM_HINT)}</div>` : '';
+  // Laufender Timer: Sekunden werden flüssig von tickBoardTimer() gesetzt (nicht über das HTML)
+  if(t.endsAt) return `<div class="b-timer" data-ends="${Number(t.endsAt)}" data-raw="${escS(String(t.label||'')).replace(/"/g,'&quot;')}"><div class="b-tl">${escS(c.lab)}</div><div class="b-tv"></div>${hint}</div>`;
+  return `<div class="b-timer"><div class="b-tl">${escS(c.lab)}</div><div class="b-tv">${fmtT(c.sec)}</div>${hint}</div>`;
+}
+// Countdown der Court-Anzeige: läuft mit der Bildwiederholrate und schreibt nur, wenn sich die Sekunde ändert
+let _dispHtml='';
+function tickBoardTimer(){
+  const box=document.querySelector('#stage .b-timer[data-ends]'); if(!box) return;
+  const c=bTimerCalc({ endsAt:Number(box.dataset.ends), label:box.dataset.raw||'' }, Date.now());
+  const txt=fmtT(c?c.sec:0);
+  const tv=box.querySelector('.b-tv');
+  if(tv && tv.textContent!==txt) tv.textContent=txt;
+  const tl=box.querySelector('.b-tl');
+  if(c && tl && tl.textContent!==c.lab) tl.textContent=c.lab;
+}
+(function boardLoop(){ tickBoardTimer(); requestAnimationFrame(boardLoop); })();
+setInterval(tickBoardTimer,250);   // Absicherung, falls requestAnimationFrame gedrosselt wird
 function bDecision(d){
   const decs=d.decisions||[]; if(!decs.length) return '';
   const last=decs[decs.length-1];
