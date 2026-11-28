@@ -169,7 +169,10 @@
   /* SCOREBOARD */
   .b-top{position:absolute;top:1.6vh;left:2.4vw;right:2.4vw;display:flex;align-items:baseline;gap:1.6vw;white-space:nowrap;overflow:hidden}
   .b-court{font-size:4.4vh;font-weight:900;letter-spacing:.04em;flex:0 0 auto}
-  .b-sub{font-size:3vh;color:#9fb3cc;font-weight:800;overflow:hidden;text-overflow:ellipsis}
+  .b-sub{font-size:3vh;color:#9fb3cc;font-weight:800;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .b-bo{margin-left:auto;flex:0 0 auto;align-self:center;font-size:3.6vh;font-weight:900;letter-spacing:.04em;padding:.3vh 1.4vw;border-radius:1vh;border:.3vh solid}
+  .b-bo.bo3{background:#0e2a4a;border-color:#4aa3ff;color:#bfe0ff}.b-bo.bo5{background:#3a2608;border-color:#ffb020;color:#ffd890}
+  .b-sets .b-need.bo3{color:#bfe0ff}.b-sets .b-need.bo5{color:#ffd890}
   .b-names{position:absolute;top:8.2vh;left:2vw;right:2vw;display:flex;gap:1.6vw}
   .b-name{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:1.2vw;height:12vh;border-radius:1.6vh;padding:0 1.6vw;font-size:6.4vh;font-weight:900;color:#0a1a33}
   .b-name.p1{background:linear-gradient(90deg,#a9cdff,#7db0ff);justify-content:flex-start}
@@ -507,12 +510,13 @@ function dispMatchOver(m){
   </div>`;
 }
 function dispBoard(d){
-  const sub=[MATCH.event||MATCH.draw, MATCH.round, 'Bo'+(d.bestOf||MATCH.best_of||5), stTime(MATCH.scheduled_time)].filter(Boolean).map(escS).join(' · ');
+  const bo=Number(d.bestOf||MATCH.best_of||5), boC=bo>=5?5:3, need=Math.floor(bo/2)+1;
+  const sub=[MATCH.event||MATCH.draw, MATCH.round, stTime(MATCH.scheduled_time)].filter(Boolean).map(escS).join(' · ');
   const fl1=flagSpan(d.c1,'b-fl','',d.r1), fl2=flagSpan(d.c2,'b-fl','',d.r2);
   const logo=(SET&&SET.logoUrl)?`<img class="b-logo" src="${SET.logoUrl}" alt="">`:'';
   const srv=(who)=> d.server===who ? `<span class="b-srv">${d.side==='L'?'L':'R'}</span>` : '';
   return `<div class="disp d-board">
-    <div class="b-top"><div class="b-court">${escS(cUpper())}</div>${sub?`<div class="b-sub">${sub}</div>`:''}</div>
+    <div class="b-top"><div class="b-court">${escS(cUpper())}</div>${sub?`<div class="b-sub">${sub}</div>`:''}<div class="b-bo bo${boC}">BEST OF ${bo}</div></div>
     <div class="b-names">
       <div class="b-name p1">${fl1}<span class="b-nm">${escS(d.p1raw)}</span></div>
       <div class="b-name p2"><span class="b-nm">${escS(d.p2raw)}</span>${fl2}</div>
@@ -521,7 +525,7 @@ function dispBoard(d){
       <div class="b-box p1">${srv(1)}<span class="b-num">${d.pts1}</span></div>
       <div class="b-box p2">${srv(2)}<span class="b-num">${d.pts2}</span></div>
     </div>
-    <div class="b-sets"><span>Satz ${d.g1} – ${d.g2}</span>${(d.games||[]).length?`<span class="b-sg">${d.games.map(g=>`<span class="w${g.winner||''}">${g.p1}-${g.p2}</span>`).join('')}</span>`:''}</div>
+    <div class="b-sets"><span>Satz ${d.g1} – ${d.g2}</span><span class="b-need bo${boC}">· ${need} Gewinnsätze</span>${(d.games||[]).length?`<span class="b-sg">${d.games.map(g=>`<span class="w${g.winner||''}">${g.p1}-${g.p2}</span>`).join('')}</span>`:''}</div>
     ${dispAds(!!logo)}
     ${logo}
     ${bDecision(d) || bTimer(d) || bBall(d)}

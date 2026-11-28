@@ -243,6 +243,8 @@
     .warminfo .wi-top{font-size:15px;gap:8px}
     .warminfo .wi-cat{margin-top:1px;font-size:12px}
     .warminfo .wi-ref{display:none}
+    .warminfo .bowrap{margin-top:4px}
+    .boB.big{padding:4px 14px}.boB.big b{font-size:18px}.boB.big span{font-size:12px}
     #warmPhaseLabel{grid-column:1;grid-row:3;font-size:20px}
     #warmPhaseSide{grid-column:1;grid-row:4;font-size:14px}
     #warmTimers{grid-column:1;grid-row:5;gap:28px}
@@ -269,6 +271,15 @@
     #ovRest .row:last-child{margin-top:8px !important}
     #ovRest .brt button{min-height:40px}
   }
+
+  /* Best-of-Abzeichen: Bo3 blau, Bo5 orange (überall gleich) */
+  .boB{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;border-radius:14px;padding:6px 16px;line-height:1.05;border:2px solid;white-space:nowrap}
+  .boB b{font-size:22px;font-weight:900;letter-spacing:1px}.boB span{font-size:14px;font-weight:800;opacity:.9}
+  .boB.bo3{background:#0e2a4a;border-color:#4aa3ff;color:#bfe0ff}.boB.bo5{background:#3a2608;border-color:#ffb020;color:#ffd890}
+  .boB.big{padding:10px 30px;border-radius:18px}.boB.big b{font-size:clamp(24px,4.4vh,34px)}.boB.big span{font-size:clamp(15px,2.4vh,20px)}
+  .bowrap{margin-top:10px;text-align:center}
+  .setpill .bon{font-size:.55em;font-weight:800;margin-left:6px}
+  .setpill .bon.bo3,.status .bon.bo3{color:#bfe0ff}.setpill .bon.bo5,.status .bon.bo5{color:#ffd890}
   .card h2{margin:0 0 6px;font-size:24px}
   .card p{color:var(--muted);margin:4px 0 18px}
   #doneLogo{max-height:64px;max-width:180px;margin:0 auto 10px;display:none}
@@ -768,6 +779,12 @@ let ALLTIES=[]; let TIE=null; let TEAMPTS=null;   // Teamturnier: Begegnungen
 function TEAM_ON(){ return !!(SETTINGS && SETTINGS.tourMode==='team'); }
 function teamFlow(){ return (SETTINGS && SETTINGS.teamFlow) || ((SETTINGS&&SETTINGS.teamManualNext===false)?'confirm':'refpick'); }
 let _lastSrv=null, _srvChgAt=0, _srvChgTO=null;   // Aufschlagwechsel-Anzeige
+// Best-of-Abzeichen (Bo3 blau / Bo5 orange); Text je nach Tablet-Sprache
+function boLang(){ return (typeof I18N!=='undefined' && I18N.get && I18N.get()==='en')?'en':'de'; }
+function boNeed(bo){ return Math.floor((Number(bo)||3)/2)+1; }
+function boBadge(bo, big){ bo=Number(bo)||3; const n=boNeed(bo);
+  const sub = boLang()==='en' ? ('first to '+n+' games') : (n+' Gewinnsätze');
+  return `<div class="boB bo${bo>=5?5:3}${big?' big':''}"><b>BEST OF ${bo}</b><span>${sub}</span></div>`; }
 function hide(id){ document.getElementById(id).classList.remove('show'); }
 function show(id){ document.getElementById(id).classList.add('show'); }
 function setText(id,v){ const e=document.getElementById(id); if(e) e.textContent=v; }
@@ -1154,14 +1171,14 @@ function render(){
   <div class="wrap">
     <div class="top">
       <div><div class="court">${escC(courtHead())}</div>
-        <div class="status">${match.event||match.draw||''} · ${match.round||''} · Bo${s.bestOf}${match.scheduled_time?(' · '+shortTime(match.scheduled_time)):''}${match.highlight?` · <span class="hlc">★ ${String(match.highlight).replace(/</g,'&lt;')}</span>`:''}${match.referee?` · <span class="refline"><b>Schiri:</b> ${escC(match.referee)}</span>`:''}</div></div>
+        <div class="status">${match.event||match.draw||''} · ${match.round||''} · <b class="bon bo${s.bestOf>=5?5:3}" style="font-size:1em">Bo${s.bestOf}</b>${match.scheduled_time?(' · '+shortTime(match.scheduled_time)):''}${match.highlight?` · <span class="hlc">★ ${String(match.highlight).replace(/</g,'&lt;')}</span>`:''}${match.referee?` · <span class="refline"><b>Schiri:</b> ${escC(match.referee)}</span>`:''}</div></div>
       <div class="right"><span class="ver">v${(window.CONFIG&&window.CONFIG.APP_VERSION)||''}</span><span id="netStatus" class="netstat ${ONLINE?'on':'off'}">${ONLINE?'🟢 Online':'🔴 Offline'}</span><span id="wakeBadge" class="clock" title="Bildschirm bleibt an">🔆 Display an</span>
         <span id="matchClock" class="clock">—</span>${brtHtml(false)}
         <button class="iconbtn" onclick="backToLauncher()" title="Turnier/Court wechseln">⟵ Court</button></div>
     </div>
     <div class="names">
       <div class="p1"><div class="namepill" id="pill1" onclick="event.stopPropagation()">${flagImg(c1,r1)}<span class="txt">${p1}${match.player1_seed?` <span class="seedc">[${match.player1_seed}]</span>`:''}</span></div>${conductBadges(1)}</div>
-      <div class="center-top"></div>
+      <div class="center-top">${boBadge(s.bestOf)}</div>
       <div class="p2"><div class="namepill" id="pill2" onclick="event.stopPropagation()"><span class="txt">${p2}${match.player2_seed?` <span class="seedc">[${match.player2_seed}]</span>`:''}</span>${flagImg(c2,r2)}</div>${conductBadges(2)}</div>
     </div>
     <div class="board">
@@ -1191,7 +1208,7 @@ function render(){
         <span class="setpill" onclick="toggleSetView()" title="Antippen: Satzergebnisse anzeigen">${
           (showSetScores && s.games.length)
             ? 'Satz '+s.games.map(g=>g.p1+'-'+g.p2).join('  ')
-            : 'Satz '+s.gamesWon(1)+' – '+s.gamesWon(2)
+            : 'Satz '+s.gamesWon(1)+' – '+s.gamesWon(2)+`<span class="bon bo${s.bestOf>=5?5:3}">/ ${boNeed(s.bestOf)} ${boLang()==='en'?'to win':'nötig'}</span>`
         }</span>
         <div class="fside">
           ${auxBox(2)}
@@ -1884,7 +1901,8 @@ function showWarmup(){
           <span class="wi-vs">vs</span>
           <span class="wi-p">${flagImg(match.player2_country,match.player2_region)} ${escC(match.player2_name)}</span></div>
         ${cat?`<div class="wi-cat">${escC(cat)}</div>`:''}
-        ${match.referee?`<div class="wi-ref">Schiri: ${escC(match.referee)}</div>`:''}`;
+        ${match.referee?`<div class="wi-ref">Schiri: ${escC(match.referee)}</div>`:''}
+        <div class="bowrap">${boBadge((M&&M.bestOf)||match.best_of||(CONFIG&&CONFIG.DEFAULT_BEST_OF)||3, true)}</div>`;
       wi.style.display='block';
     } else wi.style.display='none';
   }

@@ -129,6 +129,9 @@
   .court.free{cursor:pointer}.court.free:hover{border-color:var(--blue)}
   .court-center{border-color:#ffd54a}
   .court-semi{border-color:#8fd0ff}
+  .bob{font-size:11px;font-weight:900;padding:1px 8px;border-radius:999px;margin-left:8px;vertical-align:middle;letter-spacing:.3px;border:1px solid;white-space:nowrap}
+  .bob.bo3{background:#0e2a4a;border-color:#4aa3ff;color:#bfe0ff}.bob.bo5{background:#3a2608;border-color:#ffb020;color:#ffd890}
+  .bob small{font-weight:700;opacity:.85;margin-left:4px}
   .cfn{font-size:11px;font-weight:800;padding:2px 7px;border-radius:999px;margin-left:8px;vertical-align:middle}
   .cfn.center{background:#3a2f0c;color:#ffd54a;border:1px solid #6b551f}
   .cfn.semi{background:#0e2036;color:#8fd0ff;border:1px solid #2f6bff}
@@ -1226,8 +1229,10 @@ function courtCard(cid, venueId, fn){
                    : inj ? injSpan
                    : brk ? brkSpan
                    : warm ? warmSpan
-                         : `Satz ${g1}–${g2} · Bo${live.best_of}`;
-    div.innerHTML=`<div class="cnum">${cHead(cid,venueId)}${tag}${hlBadge(live)}${batBadge(s.battery)}${durBadge(s)}</div>
+                         : `Satz ${g1}–${g2}`;
+    const boN=Number(s.bestOf||live.best_of)||3;
+    const boTag=`<span class="bob bo${boN>=5?5:3}">Bo${boN}<small>${Math.floor(boN/2)+1} Gewinnsätze</small></span>`;
+    div.innerHTML=`<div class="cnum">${cHead(cid,venueId)}${tag}${boTag}${hlBadge(live)}${batBadge(s.battery)}${durBadge(s)}</div>
       <div class="live">
         ${physAlert(live,s)}
         ${batLow?`<div class="batalert">🪫 AKKU FAST LEER: ${s.battery.level}% – Tablet laden!<button class="btn-ghost btn-sm" onclick="ackBattery('${live.id}')">OK</button></div>`:''}
