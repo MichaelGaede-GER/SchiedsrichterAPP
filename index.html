@@ -2054,7 +2054,10 @@ async function importRecs(recs, opts){
         usedIds.add(ex.id);
         // Vorhandenes Spiel: aktualisieren, solange es noch nicht gestartet/gespielt ist
         if(ex.status==='scheduled'){
-          const n1=p1.name, c1=countryToISO(p1.country), n2=p2.name, c2=countryToISO(p2.country);
+          const n1=p1.name, n2=p2.name;
+          // Land nur übernehmen, wenn es erkannt wurde – sonst vorhandenes behalten (bei gleichem Spieler)
+          const c1=countryToISO(p1.country) || (ex.player1_name===n1 ? ex.player1_country : null) || null;
+          const c2=countryToISO(p2.country) || (ex.player2_name===n2 ? ex.player2_country : null) || null;
           const patch={};
           if(ex.player1_name!==n1) patch.player1_name=n1;
           if(ex.player1_country!==c1) patch.player1_country=c1;

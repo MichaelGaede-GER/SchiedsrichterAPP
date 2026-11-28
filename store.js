@@ -1008,6 +1008,15 @@ const COUNTRY_CODE3 = {
   aus:'au',nzl:'nz',qat:'qa',kuw:'kw',ksa:'sa',sau:'sa',uae:'ae',are:'ae',brn:'bh',bhr:'bh',
   oma:'om',omn:'om',jor:'jo',lbn:'lb',isr:'il',iri:'ir',irn:'ir',irq:'iq',syr:'sy',kaz:'kz',
   uzb:'uz',aze:'az',geo:'ge',arm:'am',
+  // ergänzt: fehlende IOC-Codes (z. B. AFG kam vom Import, wurde nicht erkannt -> Land/Flagge leer)
+  afg:'af',alb:'al',ang:'ao',aru:'aw',bah:'bs',bar:'bb',ber:'bm',bih:'ba',blr:'by',bol:'bo',bot:'bw',
+  bru:'bn',cay:'ky',cub:'cu',cmr:'cm',civ:'ci',dom:'do',esa:'sv',fij:'fj',gha:'gh',guy:'gy',hon:'hn',
+  isv:'vi',ivb:'vg',kgz:'kg',kos:'xk',lba:'ly',mac:'mo',mad:'mg',mda:'md',mgl:'mn',mkd:'mk',mne:'me',
+  mri:'mu',mus:'mu',nam:'na',nca:'ni',pan:'pa',par:'py',pur:'pr',sam:'ws',sen:'sn',sey:'sc',sud:'sd',
+  syr:'sy',tan:'tz',tjk:'tj',tkm:'tm',tri:'tt',uga:'ug',zam:'zm',lby:'ly',pry:'py',prk:'kp',
+  // ISO-3166-Alpha-3, wo sie vom IOC-Code abweichen
+  deu:'de',che:'ch',nld:'nl',dnk:'dk',hrv:'hr',grc:'gr',prt:'pt',bgr:'bg',lva:'lv',mlt:'mt',zaf:'za',
+  ury:'uy',kwt:'kw',lbn:'lb',tza:'tz',zmb:'zm',zwe:'zw',bwa:'bw',nga:'ng',
 };
 function countryToISO(name) {
   if (name == null) return null;
