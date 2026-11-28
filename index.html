@@ -3108,7 +3108,7 @@ function tsImportPaste(){
 // Läufe schicken dem Tampermonkey-Skript dort einen Befehl (postMessage); das Skript liest/trägt ein und meldet zurück.
 // Nur EIN Gerät führt die Läufe aus (tsSyncHost, läuft ab, wenn das Gerät verschwindet -> anderes übernimmt).
 // Status jedes Laufs steht in tsSyncStatus.{imp,up} = {at, lvl:'ok'|'warn'|'err', msg, details[]} und ist überall sichtbar.
-const SYNC_MIN_SCRIPT='0.5.0';
+const SYNC_MIN_SCRIPT='0.5.1';   // 0.5.1: Übertrag findet gesetzte Spieler
 const SYNC_KIND={ imp:{on:'tsAutoImport', min:'tsAutoImportMin', def:20, name:'Auto-Import', ic:'⇩'},
                   up:{on:'tsAutoUpload', min:'tsAutoUploadMin', def:10, name:'Auto-Upload', ic:'⇪'} };
 const SYNC_DEV=(()=>{ const mk=()=>'dev-'+Math.random().toString(36).slice(2,10);
