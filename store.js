@@ -580,6 +580,18 @@ const Store = (() => {
   }
   function rebindSubs() { SUBS.forEach(s => { if (!s.dead) bindSub(s); }); }
 
+  // ---- Highlights: Standardliste + feste Option „Platz 3/4“ (in jedem Turnier vorhanden) ----
+  const HL_DEFAULT = ['Viertelfinale', 'Halbfinale', 'Platz 3/4', 'Finale'];
+  const HL_FIXED = 'Platz 3/4';
+  function withFixedHighlights(list) {
+    const l = (Array.isArray(list) ? list : []).map(s => String(s == null ? '' : s).trim()).filter(Boolean);
+    if (!l.length) return HL_DEFAULT.slice();
+    if (l.some(s => /platz\s*3\s*\/\s*4/i.test(s))) return l;
+    const i = l.findIndex(s => /^finale$/i.test(s));        // vor „Finale“ einsortieren, sonst ans Ende
+    if (i >= 0) l.splice(i, 0, HL_FIXED); else l.push(HL_FIXED);
+    return l;
+  }
+
   return {
     mode: backend.mode,
     ready: useSupabase,
@@ -638,8 +650,24 @@ const Store = (() => {
 
     // ---- Turniere ----
     listTournaments: () => shared('tours', () => backend.listTournaments()),
-    async createTournament(name) { dropShared('tours'); const t = await backend.createTournament(name); dropShared('tours'); return t; },
-    async renameTournament(...a) { dropShared('tours'); const r = await backend.renameTournament(...a); dropShared('tours'); return r; },
+    async createTournament(name) {
+      dropShared('tours'); const t = await backend.createTournament(name); dropShared('tours');
+      // Anzeigename des neuen Turniers = eingegebener Name (nicht der globale Altname)
+      try { if (t && t.id) { await backend.saveTournamentSettings(t.id, { tournamentName: String(name || '').trim() }); dropShared('settings'); } } catch (e) {}
+      return t;
+    },
+    async renameTournament(id, name) {
+      let old = '';
+      try { const l = await backend.listTournaments(); const x = (l || []).find(y => y.id === id); old = x ? String(x.name || '') : ''; } catch (e) {}
+      dropShared('tours'); const r = await backend.renameTournament(id, name); dropShared('tours');
+      // Anzeigename mitziehen, solange er nicht bewusst anders gesetzt wurde
+      try {
+        const ts = await backend.getTournamentSettings(id) || {};
+        const cur = String(ts.tournamentName || '').trim();
+        if (!cur || cur === old.trim()) { await backend.saveTournamentSettings(id, Object.assign({}, ts, { tournamentName: String(name || '').trim() })); dropShared('settings'); }
+      } catch (e) {}
+      return r;
+    },
     async deleteTournament(...a) { dropShared('tours'); const r = await backend.deleteTournament(...a); dropShared('tours'); return r; },
     // Archivieren: Kennzeichen in den Turnier-Einstellungen (settings.archived) – Daten bleiben vollständig erhalten
     async setTournamentArchived(id, on) {
@@ -747,7 +775,7 @@ const Store = (() => {
         liveRotate: 12,     // Live-Anzeige: Sekunden pro Ansicht
         liveMode: 'rotate', // 'live' | 'prep' | 'done' | 'rotate'
         sponsors: [],       // Sponsor-Logos (URLs/DataURLs) für die Live-Leiste
-        highlightLabels: ['Halbfinale','Finale'],  // Presets für Highlight-Markierung
+        highlightLabels: HL_DEFAULT.slice(),       // Presets für Highlight-Markierung
         activeTournament: null,
         tourMode: 'single',                 // 'single' = Einzelturnier | 'team' = Teamturnier
         teamPoints: DEFAULT_TEAM_POINTS,    // Team-Wertung (Begegnungs-/Tabellenpunkte)
@@ -758,18 +786,31 @@ const Store = (() => {
       const tid = ACTIVE || null;
       const raw = await shared('settings|' + (tid || ''), async () => {
         // globale + Turnier-Einstellungen GLEICHZEITIG laden (vorher nacheinander = doppelte Wartezeit)
-        const [g, t] = await Promise.all([
+        const [g, t, tours] = await Promise.all([
           backend.getSettingsRaw().catch(() => ({})),
           (tid && backend.getTournamentSettings) ? backend.getTournamentSettings(tid).catch(() => ({})) : Promise.resolve({}),
+          tid ? shared('tours', () => backend.listTournaments()).catch(() => []) : Promise.resolve([]),
         ]);
-        return { g: g || {}, t: t || {} };
+        const tour = (tours || []).find(x => x.id === tid);
+        return { g: g || {}, t: t || {}, tname: tour ? String(tour.name || '') : '' };
       });
       // Leere Bild-Felder im Turnier (z. B. Logo nie eingetragen) überschreiben das allgemeine Logo nicht
       const t = Object.assign({}, raw.t || {});
       ['logoUrl', 'backgroundUrl'].forEach(k => { if (t[k] == null || String(t[k]).trim() === '') delete t[k]; });
       // Reihenfolge: Standardwerte < globale Settings < Turnier-Settings
-      return Object.assign(this._defaults(), raw.g || {}, t);
+      const out = Object.assign(this._defaults(), raw.g || {}, t);
+      // Turnier-Anzeigename gehört immer zum Turnier: eigener Wert, sonst Turniername – nie der globale Altwert.
+      // (War der globale Name versehentlich ins Turnier übernommen worden, gilt ebenfalls der Turniername.)
+      if (tid) {
+        const own = String((raw.t && raw.t.tournamentName) || '').trim();
+        const glob = String((raw.g && raw.g.tournamentName) || '').trim();
+        const leaked = own && glob && own === glob && raw.tname && raw.tname.trim() !== own;
+        out.tournamentName = (own && !leaked) ? own : (raw.tname || own || out.tournamentName);
+      }
+      out.highlightLabels = withFixedHighlights(out.highlightLabels);
+      return out;
     },
+    HL_DEFAULT,
     // tid optional: Einstellungen eines bestimmten Turniers speichern, ohne das aktive Turnier zu wechseln
     async saveSettings(patch, tid) {
       patch = patch || {};

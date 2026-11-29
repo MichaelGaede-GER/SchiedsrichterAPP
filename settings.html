@@ -142,7 +142,8 @@
   <div class="card">
     <div class="field">
       <label>Turniername (Kopf der App &amp; Stream-Anzeigen)</label>
-      <input type="text" id="tournamentName" placeholder="z.B. Deutsche Jugend Einzelmeisterschaft 2026">
+      <input type="text" id="tournamentName" placeholder="leer = Name des Turniers">
+      <div class="hint">Standard ist der Name des Turniers. Nur ändern, wenn auf den Anzeigen ein anderer Name stehen soll.</div>
     </div>
     <div class="row" style="justify-content:space-between">
       <span id="mode" class="mode">…</span>
@@ -410,8 +411,8 @@
   <div class="card">
     <div class="field">
       <label>Auswahl-Optionen für Highlights (eine pro Zeile)</label>
-      <textarea id="hlLabels" rows="3" placeholder="Halbfinale&#10;Finale" style="width:100%;box-sizing:border-box"></textarea>
-      <div class="hint">Diese Optionen erscheinen im Dropdown, wenn die Turnierleitung ein Spiel als Highlight markiert. Zusätzlich ist immer ein freier Kommentar möglich.</div>
+      <textarea id="hlLabels" rows="4" placeholder="Viertelfinale&#10;Halbfinale&#10;Platz 3/4&#10;Finale" style="width:100%;box-sizing:border-box"></textarea>
+      <div class="hint">Diese Optionen erscheinen im Dropdown, wenn die Turnierleitung ein Spiel als Highlight markiert. „Platz 3/4“ ist in jedem Turnier fest enthalten. Zusätzlich ist immer ein freier Kommentar möglich.</div>
     </div>
   </div>
 
@@ -1020,7 +1021,9 @@ async function renameTour(){
   const id=Store.activeTournament(); if(!id){ toast('Kein Turnier geöffnet'); return; }
   const cur=(TOURS.find(t=>t.id===id)||{}).name||'';
   const name=prompt('Neuer Name für das Turnier:', cur); if(!name||!name.trim()) return;
-  try{ await Store.renameTournament(id,name.trim()); await loadTours(); toast('Umbenannt'); }
+  try{ await Store.renameTournament(id,name.trim()); await loadTours();
+    try{ const s=await Store.getSettings(); S.tournamentName=s.tournamentName; $('tournamentName').value=s.tournamentName||''; }catch(e){}
+    toast('Umbenannt'); }
   catch(e){ toast('Fehler: '+e.message); }
 }
 async function adoptOrphans(){
@@ -1140,7 +1143,7 @@ async function loadSettings(){
   $('missingCheckCount').value=S.missingCheckCount!=null?S.missingCheckCount:20;
   $('liveRotate').value=S.liveRotate!=null?S.liveRotate:12;
   $('liveMode').value=S.liveMode||'rotate';
-  $('hlLabels').value=(Array.isArray(S.highlightLabels)?S.highlightLabels:['Halbfinale','Finale']).join('\n');
+  $('hlLabels').value=(Array.isArray(S.highlightLabels)?S.highlightLabels:(Store.HL_DEFAULT||['Viertelfinale','Halbfinale','Platz 3/4','Finale'])).join('\n');
   SPONSORS=Array.isArray(S.sponsors)?S.sponsors.slice():[];
   renderSponsors();
   $('adLeft1').value=(S.adLeft&&S.adLeft[0])||''; $('adLeft2').value=(S.adLeft&&S.adLeft[1])||'';

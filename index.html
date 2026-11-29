@@ -677,7 +677,7 @@ function flagImg(code, region){
   return url ? `<span class="flagi" style="background-image:url('${url}')"></span>` : '';
 }
 function sd(seed){ const t=(typeof seedText==='function')?seedText(seed):''; return t?` <span class="seed">${t}</span>`:''; }
-let HLABELS=['Halbfinale','Finale'];
+let HLABELS=(Store.HL_DEFAULT||['Viertelfinale','Halbfinale','Platz 3/4','Finale']).slice();
 function hlBadge(m){ return (m&&m.highlight)?` <span class="hlb">★ ${String(m.highlight).replace(/</g,'&lt;')}</span>`:''; }
 const ALARM_MS=60000;   // 1 Minute bis zum roten Alarm
 let FLOW_AUTOASSIGN=false, FLOW_AUTOCONFIRM=false, AUTO_SECS=20, AUTO_LEAD=10, AUTO_IMMEDIATE=false;
@@ -1161,7 +1161,7 @@ function applyLayoutData(st, tv, tc, tid){
     CNSET = { courtNames:st.courtNames||{}, courtNamesByNo:st.courtNamesByNo||{}, courtFnCustom:st.courtFnCustom||{} };
     TOURNAME = st.tournamentName || TOURNAME || '';
     MISS_CHECK = (st.missingCheckCount!=null ? Number(st.missingCheckCount) : 20);
-    HLABELS = Array.isArray(st.highlightLabels)&&st.highlightLabels.length ? st.highlightLabels : ['Halbfinale','Finale'];
+    HLABELS = Array.isArray(st.highlightLabels)&&st.highlightLabels.length ? st.highlightLabels : (Store.HL_DEFAULT||['Halbfinale','Finale']).slice();
     FLOW_AUTOASSIGN = !!st.autoAssign;
     FLOW_AUTOCONFIRM = !!st.autoConfirm;
     AUTO_SECS = (st.autoConfirmSecs!=null) ? st.autoConfirmSecs : 20;
@@ -1775,7 +1775,7 @@ const hlDlg=document.getElementById('hlDlg');
 function openHighlight(id){
   const m=MATCHES.find(x=>x.id===id); if(!m) return; hlMatchId=id;
   const sel=document.getElementById('hl_sel');
-  const labels=(HLABELS&&HLABELS.length)?HLABELS:['Halbfinale','Finale'];
+  const labels=(HLABELS&&HLABELS.length)?HLABELS:(Store.HL_DEFAULT||['Halbfinale','Finale']);
   sel.innerHTML=labels.map(l=>`<option value="${String(l).replace(/"/g,'&quot;')}">${l}</option>`).join('')
     +'<option value="__custom">Eigener Kommentar…</option>';
   const cur=m.highlight||'';
