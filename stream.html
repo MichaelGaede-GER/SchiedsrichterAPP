@@ -291,12 +291,13 @@ function nat(code){
 // Länderanzeige in der Stream-Leiste (Einstellungen -> Live-Anzeige):
 //  'code' = (GER) · 'flag' = Landesflagge · 'region' = Bundesland-Flagge (ohne Bundesland: Landesflagge) · 'none' = nichts
 function ccMode(){ const v=(typeof SET!=='undefined' && SET && SET.streamCountry)||'code'; return ['code','flag','region','none'].includes(v)?v:'code'; }
-function psaCC(code, region){
+function psaCC(code, region, right){   // right=true: rechter Spieler -> Land links vor dem Namen
+  const pad=h=>right?(h+' '):(' '+h);
   const mode=ccMode(); if(!code && !region) return '';
   if(mode==='none') return '';
-  if(mode==='flag'){ const f=flagSpan(code,'flagimg ps-flag','',null); if(f) return ' '+f; }
-  if(mode==='region'){ const f=flagSpan(code,'flagimg ps-flag','',region); if(f) return ' '+f; }
-  const t=nat(code); return t?` <span class="ps-cc">(${escS(t)})</span>`:'';
+  if(mode==='flag'){ const f=flagSpan(code,'flagimg ps-flag','',null); if(f) return pad(f); }
+  if(mode==='region'){ const f=flagSpan(code,'flagimg ps-flag','',region); if(f) return pad(f); }
+  const t=nat(code); return t?pad(`<span class="ps-cc">(${escS(t)})</span>`):'';
 }
 
 function clock(){ const d=new Date(); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
@@ -737,7 +738,7 @@ function viewPsa(d){
       <span class="ps-g">${d.g1}</span>
       <span class="ps-pts">${d.pts1} - ${d.pts2}</span>
       <span class="ps-g">${d.g2}</span>
-      <span class="ps-name n2">${dot2}<span class="ps-t">${escS(d.p2raw)}</span>${psaCC(d.c2,d.r2)}</span>
+      <span class="ps-name n2">${dot2}${psaCC(d.c2,d.r2,true)}<span class="ps-t">${escS(d.p2raw)}</span></span>
       ${d.shirt2?`<span class="ps-sh" style="background:${escS(d.shirt2)}"></span>`:''}
     </div>
     ${sets?`<div class="psasets">${sets}</div>`:''}
