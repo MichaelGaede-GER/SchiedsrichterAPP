@@ -728,13 +728,23 @@ function adjustPsa(){
     const w=Math.ceil(Math.max(n1.getBoundingClientRect().width, n2.getBoundingClientRect().width));
     n1.style.width=w+'px'; n2.style.width=w+'px';
   };
+  // Spielstand-Feld fest so breit wie „22 - 22“ (breitester Stand) -> Leiste wächst nicht mit den Zahlen
+  const fixPts=()=>{
+    const pts=bar.querySelector('.ps-pts'); if(!pts) return;
+    pts.style.minWidth='';
+    const probe=document.createElement('span'); probe.className='ps-pts'; probe.textContent='22 - 22';
+    probe.style.cssText='position:absolute;visibility:hidden;left:-9999px';
+    bar.appendChild(probe);
+    const w=Math.ceil(probe.getBoundingClientRect().width); probe.remove();
+    pts.style.minWidth=w+'px'; pts.style.boxSizing='border-box';
+  };
   const base=parseFloat(bar.dataset.fs)||parseFloat(bar.style.fontSize)||34;
   bar.style.fontSize=base+'px';
-  equalize();
+  fixPts(); equalize();
   // Zu breit für die Quelle (z. B. OBS-Browserquelle < 1920px)? -> ganze Leiste proportional verkleinern,
   // statt die Namensfelder ungleich zu stauchen
   const maxW=window.innerWidth*0.96, w=bar.scrollWidth;
-  if(w>maxW){ bar.style.fontSize=Math.max(10, base*maxW/w*0.99)+'px'; equalize(); }
+  if(w>maxW){ bar.style.fontSize=Math.max(10, base*maxW/w*0.99)+'px'; fixPts(); equalize(); }
 }
 window.addEventListener('resize',()=>requestAnimationFrame(adjustPsa));
 // PSA-Line Pausen-Ablauf: Satzpause -> Fullscore einblenden; 15s vor Timer-Ende ausblenden; nach Timer-Ende PSA-Line zurück
