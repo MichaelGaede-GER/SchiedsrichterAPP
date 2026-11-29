@@ -82,6 +82,7 @@
   .psabar .ps-name.n2{justify-content:flex-start}
   .psabar .ps-t{overflow:hidden;text-overflow:ellipsis}
   .psabar .ps-cc{color:#6b7280;font-size:.62em;font-weight:800}
+  .psabar .ps-flag{width:1.1em;height:.74em;border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
   .psabar .ps-g{background:#1b1b1b;color:#fff;display:flex;align-items:center;justify-content:center;min-width:1.5em;padding:0 .35em;font-size:1.05em}
   .psabar .ps-pts{background:#fff;color:#111;display:flex;align-items:center;justify-content:center;padding:0 .6em;font-variant-numeric:tabular-nums;letter-spacing:.06em}
   .psabar .ps-dot{width:.34em;height:.34em;border-radius:50%;background:#1a9bff;flex:0 0 auto;margin:0 .1em}
@@ -272,7 +273,31 @@ const NAT3={at:'AUT',be:'BEL',bg:'BUL',cz:'CZE',dk:'DEN',eg:'EGY',eng:'ENG',ee:'
   fr:'FRA',de:'GER',hu:'HUN',ie:'IRL',lv:'LAT',lt:'LTU',mu:'MRI',nl:'NED',no:'NOR',pl:'POL',
   pt:'POR',ro:'ROU',es:'ESP',se:'SWE',ch:'SUI',tr:'TUR',ua:'UKR',sct:'SCO',wls:'WAL',us:'USA',
   af:'AFG',ca:'CAN',in:'IND',au:'AUS',jp:'JPN',my:'MAS',hk:'HKG',it:'ITA',gr:'GRE'};
-function nat(code){ if(!code) return ''; const c=String(code).toLowerCase(); return NAT3[c]||c.toUpperCase(); }
+// ISO-Code / Ländername -> englischer Dreibuchstaben-Code (IOC), z. B. de -> GER, eg -> EGY
+// Grundlage: COUNTRY_CODE3 aus store.js (umgedreht, IOC-Codes stehen dort zuerst) + feste Ausnahmen
+const IOC3=(()=>{
+  const m={};
+  try{ if(typeof COUNTRY_CODE3==='object') Object.keys(COUNTRY_CODE3).forEach(k=>{ const v=COUNTRY_CODE3[k]; if(v && !m[v]) m[v]=k.toUpperCase(); }); }catch(e){}
+  Object.assign(m, NAT3, { gb:'GBR', si:'SLO', sk:'SVK', hr:'CRO', rs:'SRB', za:'RSA', nz:'NZL', kr:'KOR', cn:'CHN', tw:'TPE' });
+  return m;
+})();
+function nat(code){
+  if(!code) return '';
+  const raw=String(code).trim(), low=raw.toLowerCase();
+  if(/^[a-z]{3}$/i.test(raw) && !['eng','sct','wls'].includes(low)) return raw.toUpperCase();   // schon Dreibuchstaben-Code
+  const iso=(typeof countryToISO==='function' && countryToISO(raw)) || low;
+  return IOC3[iso] || raw.toUpperCase();
+}
+// Länderanzeige in der Stream-Leiste (Einstellungen -> Live-Anzeige):
+//  'code' = (GER) · 'flag' = Landesflagge · 'region' = Bundesland-Flagge (ohne Bundesland: Landesflagge) · 'none' = nichts
+function ccMode(){ const v=(typeof SET!=='undefined' && SET && SET.streamCountry)||'code'; return ['code','flag','region','none'].includes(v)?v:'code'; }
+function psaCC(code, region){
+  const mode=ccMode(); if(!code && !region) return '';
+  if(mode==='none') return '';
+  if(mode==='flag'){ const f=flagSpan(code,'flagimg ps-flag','',null); if(f) return ' '+f; }
+  if(mode==='region'){ const f=flagSpan(code,'flagimg ps-flag','',region); if(f) return ' '+f; }
+  const t=nat(code); return t?` <span class="ps-cc">(${escS(t)})</span>`:'';
+}
 
 function clock(){ const d=new Date(); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
 
@@ -299,7 +324,7 @@ function liveState(){
     timer:s.timer||null, mstatus:s.status||'',
     shirt1:s.shirt1||null, shirt2:s.shirt2||null,
     p1raw:MATCH.player1_name||'', p2raw:MATCH.player2_name||'',
-    cc1:(MATCH.player1_country||'').toUpperCase(), cc2:(MATCH.player2_country||'').toUpperCase(),
+    cc1:nat(MATCH.player1_country), cc2:nat(MATCH.player2_country),
     decisions:s.decisions||[], bestOf:s.bestOf||MATCH.best_of||3,
     lastDec:s.lastDec||null, lang:s.lang||null,
   };
@@ -687,7 +712,7 @@ function psaNameFont2(a,b){
   if(n<=14) return 34; if(n<=18) return 30; if(n<=22) return 27; if(n<=26) return 24; if(n<=32) return 21; return 18;
 }
 function viewPsa(d){
-  const fs=psaNameFont2(d.p1raw+(d.cc1?(' ('+d.cc1+')'):''), d.p2raw+(d.cc2?(' ('+d.cc2+')'):''));
+  const fs=psaNameFont2(d.p1raw+(d.cc1&&ccMode()!=='none'?(' ('+d.cc1+')'):''), d.p2raw+(d.cc2&&ccMode()!=='none'?(' ('+d.cc2+')'):''));
   // Aufschlag-Punkt immer bei BEIDEN Spielern rendern, beim Nicht-Aufschläger nur unsichtbar
   // -> Namensfelder behalten bei Aufschlagwechsel ihre Breite, die Leiste verschiebt sich nicht
   const dot1=`<span class="ps-dot"${d.server===1?'':' style="visibility:hidden"'}></span>`;
@@ -708,11 +733,11 @@ function viewPsa(d){
     ${ball}
     <div class="psabar" data-fs="${fs}" style="font-size:${fs}px">
       ${d.shirt1?`<span class="ps-sh" style="background:${escS(d.shirt1)}"></span>`:''}
-      <span class="ps-name n1"><span class="ps-t">${escS(d.p1raw)}</span>${d.cc1?` <span class="ps-cc">(${escS(d.cc1)})</span>`:''}${dot1}</span>
+      <span class="ps-name n1"><span class="ps-t">${escS(d.p1raw)}</span>${psaCC(d.c1,d.r1)}${dot1}</span>
       <span class="ps-g">${d.g1}</span>
       <span class="ps-pts">${d.pts1} - ${d.pts2}</span>
       <span class="ps-g">${d.g2}</span>
-      <span class="ps-name n2">${dot2}<span class="ps-t">${escS(d.p2raw)}</span>${d.cc2?` <span class="ps-cc">(${escS(d.cc2)})</span>`:''}</span>
+      <span class="ps-name n2">${dot2}<span class="ps-t">${escS(d.p2raw)}</span>${psaCC(d.c2,d.r2)}</span>
       ${d.shirt2?`<span class="ps-sh" style="background:${escS(d.shirt2)}"></span>`:''}
     </div>
     ${sets?`<div class="psasets">${sets}</div>`:''}
