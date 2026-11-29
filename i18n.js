@@ -265,6 +265,24 @@
     // Stream
     'Squash – Stream': 'Squash – Stream',
 
+    // Mobil-Liveticker (mobil.html) + Einstellung
+    'Beendet': 'Finished',
+    'Als Nächstes': 'Up next',
+    'Spielende': 'Match over',
+    'Satz': 'Game',
+    'Aktualisiert': 'Updated',
+    'Gerade keine laufenden Spiele.': 'No live matches right now.',
+    'Noch keine beendeten Spiele.': 'No finished matches yet.',
+    'Keine weiteren Spiele angesetzt.': 'No further matches scheduled.',
+    'Turnier nicht gefunden – bitte Link prüfen.': 'Tournament not found – please check the link.',
+    'Live-Daten noch nicht freigeschaltet (live_public.sql fehlt).': 'Live data not enabled yet (live_public.sql missing).',
+    'Keine Verbindung – neuer Versuch …': 'No connection – retrying …',
+    'Link unvollständig: Turnier fehlt (?t=…).': 'Incomplete link: tournament missing (?t=…).',
+    '📱 Mobil-Liveticker (öffentlich, ohne Login)': '📱 Mobile live ticker (public, no login)',
+    'Flaggen im Mobil-Liveticker anzeigen': 'Show flags in the mobile live ticker',
+    'Mobil-Liveticker': 'Mobile live ticker',
+    'QR-Code zum Aushängen': 'QR code for posting',
+
     // Toasts / Meldungen (statisch)
     'Demo-Daten geladen': 'Demo data loaded',
     'Spiel angelegt': 'Match created',

@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<script src="i18n.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1419">
+<title>Squash · Live</title>
+<style>
+  :root{--bg:#0f1419;--panel:#1a2230;--panel2:#232d3d;--line:#2c3a52;--ink:#eef3fb;--muted:#8aa0bf;
+    --live:#ff4d5e;--green:#2fbf71;--amber:#f2b134;--blue:#5b9bff}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;-webkit-text-size-adjust:100%}
+  .top{position:sticky;top:0;z-index:5;background:rgba(15,20,25,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);
+    padding:calc(10px + env(safe-area-inset-top)) 14px 0}
+  .hrow{display:flex;align-items:center;gap:10px}
+  .hrow img{height:34px;width:auto;max-width:90px;object-fit:contain;border-radius:6px}
+  .tt{flex:1;min-width:0}
+  #tname{font-weight:700;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sub{font-size:12px;color:var(--muted);margin-top:1px}
+  .lb{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--live)}
+  .lb i{width:8px;height:8px;border-radius:50%;background:var(--live);animation:pulse 1.6s infinite}
+  .lb.off{color:var(--muted)} .lb.off i{background:var(--muted);animation:none}
+  @keyframes pulse{50%{opacity:.35}}
+  .lang{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 6px;font:inherit;font-size:13px}
+  .tabs{display:flex;gap:6px;padding:10px 0 10px;overflow-x:auto}
+  .tabs button{flex:0 0 auto;font:inherit;font-size:14px;color:var(--muted);background:transparent;border:1px solid var(--line);
+    border-radius:999px;padding:6px 13px;cursor:pointer}
+  .tabs button b{font-weight:600;margin-left:4px;opacity:.8}
+  .tabs button.on{background:var(--ink);color:#0f1419;border-color:var(--ink)}
+  main{padding:12px 12px calc(40px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 13px;margin-bottom:10px}
+  .card.live{border-color:#3a4a66}
+  .ch{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+  .ct{font-weight:700;font-size:15px;white-space:nowrap}
+  .cm{font-size:12px;color:var(--muted);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pr{display:grid;grid-template-columns:auto minmax(0,1fr) 16px 26px 40px;align-items:center;gap:7px;padding:3px 0}
+  .pr.nofl{grid-template-columns:minmax(0,1fr) 16px 26px 40px}
+  .fl{width:22px;height:15px;border-radius:2px;background-size:cover;background-position:center;box-shadow:0 0 0 1px rgba(255,255,255,.15)}
+  .fl.none{box-shadow:none}
+  .nm{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nm small{color:var(--muted);font-size:12px;margin-left:3px}
+  .pr.lead .nm,.pr.win .nm{font-weight:700}
+  .srv{width:9px;height:9px;border-radius:50%;background:var(--green);justify-self:center}
+  .gw{font-size:15px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+  .pt{font-size:26px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;line-height:1.1}
+  .pt.dim{color:var(--muted)}
+  .cf{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;min-height:20px}
+  .gl{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .tag{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap;background:var(--panel2);color:var(--muted)}
+  .tag.warm{background:rgba(91,155,255,.16);color:#9cc2ff}
+  .tag.brk{background:rgba(242,177,52,.16);color:#ffd27a}
+  .tag.ball{background:rgba(255,77,94,.18);color:#ff9aa4}
+  .tag.end{background:rgba(47,191,113,.16);color:#8ff0b8}
+  .tag.inj{background:rgba(255,77,94,.18);color:#ff9aa4}
+  .fin .rw{display:flex;align-items:center;gap:7px;padding:2px 0;font-size:15px}
+  .fin .rw .nm{flex:1;font-size:15px}
+  .fin .rw .gw{width:auto;color:var(--ink);font-weight:700;font-size:15px}
+  .fin .rw.lose .nm,.fin .rw.lose .gw{color:var(--muted);font-weight:400}
+  .fin .rw:not(.lose) .nm{font-weight:700}
+  .sch{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:center}
+  .sch .tm{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+  .sch .tm small{display:block;font-size:11px;color:var(--muted);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sch .pl{display:flex;align-items:center;gap:7px;font-size:15px;padding:1px 0;min-width:0}
+  .sch .pl .nm{font-size:15px}
+  .sch .meta{font-size:12px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .empty{color:var(--muted);text-align:center;padding:36px 16px;font-size:15px;line-height:1.5}
+  .sec{font-size:12px;color:var(--muted);margin:16px 4px 8px;text-transform:uppercase;letter-spacing:.8px}
+  .foot{color:var(--muted);font-size:11.5px;text-align:center;padding:8px 0 18px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="hrow">
+    <img id="logo" alt="" style="display:none">
+    <div class="tt"><div id="tname">Squash · Live</div><div id="sub" class="sub">Lade…</div></div>
+    <span id="lb" class="lb off"><i></i><span>Live</span></span>
+    <select class="lang" data-lang-select onchange="I18N.set(this.value)" aria-label="Sprache / Language">
+      <option value="de">DE</option><option value="en">EN</option></select>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button data-tab="live"><span>Live</span><b id="nLive">0</b></button>
+    <button data-tab="done"><span>Beendet</span><b id="nDone">0</b></button>
+    <button data-tab="next"><span>Als Nächstes</span><b id="nNext">0</b></button>
+  </nav>
+</header>
+<main id="list"><div class="empty">Lade…</div></main>
+<div class="foot" id="foot"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script>
+// =====================================================================
+//  Mobil-Liveticker (öffentlich, ohne Login)
+//  Link: mobil.html?t=<Turnier-ID>[&loc=<Anlage>]
+//  Daten: RPC live_public (Supabase, security definer) per Polling,
+//  laufende Punkte zusätzlich sofort über den Tablet-Broadcast (LiveFeed).
+// =====================================================================
+const P=new URLSearchParams(location.search);
+const TID=P.get('t')||'';
+const VENUE=P.get('loc')||null;
+const POLL_MS=4000, META_MS=60000;
+let META=null, ALL=[], TAB=(location.hash||'').replace('#','')||'live', _metaAt=0, _ok=0, _busy=false, _firstTab=!location.hash;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const T=s=>(window.I18N?I18N.t(s):s);
+
+// ---- Flaggen (wie stream.html: echte Bilder statt Emoji) ----
+function flagUrl(code, region){
+  const rf=(typeof regionFlagUrl==='function' && regionFlagUrl(region,80))||'';
+  if(rf) return rf;
+  if(!code) return '';
+  let c=String(code).toLowerCase().trim();
+  if(!/^[a-z]{2}$/.test(c) && !['eng','sct','wls'].includes(c)) c=(typeof countryToISO==='function' && countryToISO(code))||'';
+  if(!c) return '';
+  const map={eng:'gb-eng',sct:'gb-sct',wls:'gb-wls'};
+  return `https://flagcdn.com/h40/${map[c]||c}.png`;
+}
+function flags(){ return !!(META && META.mobileFlags); }
+function flag(code, region){
+  if(!flags()) return '';
+  const u=flagUrl(code, region);
+  return u ? `<span class="fl" style="background-image:url('${u}')"></span>` : `<span class="fl none"></span>`;
+}
+
+// ---- Helfer ----
+function cLabel(m){ const no=m.court_id||m.court_no; return no ? courtLabel(no, m.venue_id||VENUE, META||{}) : ''; }
+function seed(s){ s=(s==null?'':String(s)).trim(); return s?` <small>[${esc(s)}]</small>`:''; }
+function meta(m){ return [m.event||m.draw, m.round].filter(Boolean).map(x=>esc(T(String(x)))).join(' · '); }
+function tm(raw){ if(!raw) return ''; const s=String(raw); const x=s.match(/(\d{1,2}:\d{2})\s*$/)||s.match(/(\d{1,2}:\d{2})/); return x?x[1]:''; }
+function fmt(sec){ sec=Math.max(0,Math.ceil(sec)); return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'); }
+const mno=m=>{ const s=String(m.match_no||'').match(/\d+/); return s?parseInt(s[0],10):999999; };
+function inVenue(m){ return !VENUE || !m.venue_id || m.venue_id===VENUE; }
+function gamesStr(s, m){
+  const g=(s&&s.games)||[];
+  if(g.length) return g.map(x=>`${x.p1||0}-${x.p2||0}`).join(' · ');
+  return m && m.score_text ? String(m.score_text).trim().split(/\s+/).join(' · ') : '';
+}
+
+// Satzpause: letzten Stand 15 s halten, danach 0:0 (wie liveState() in stream.html)
+const BETW={};
+function points(m){
+  const s=m.state||{}; let p1=s.cur?(s.cur.p1||0):0, p2=s.cur?(s.cur.p2||0):0;
+  if(s.status==='between'){
+    const key=(s.games||[]).length;
+    if(!BETW[m.id] || BETW[m.id].key!==key) BETW[m.id]={key, at:Date.now()};
+    if(Date.now()-BETW[m.id].at>=15000){ p1=0; p2=0; }
+  } else delete BETW[m.id];
+  return [p1,p2];
+}
+
+// Status-Hinweis unten rechts in der Karte
+function statusTag(m, p1, p2){
+  const s=m.state;
+  if(!s) return `<span class="tag">${esc(T('In Vorbereitung'))}</span>`;
+  const t=s.timer, run=t && t.running && t.endsAt;
+  const cd=run?` <span data-ends="${Number(t.endsAt)}">${fmt((t.endsAt-Date.now())/1000)}</span>`:'';
+  const lab=String((t&&t.label)||'');
+  if(s.status==='finished') return `<span class="tag end">${esc(T('Spielende'))}</span>`;
+  if(run && /verletz|injury|blut|physio|angemess|ausrüst/i.test(lab)) return `<span class="tag inj">${esc(T('Verletzungspause'))}${cd}</span>`;
+  if(s.status==='warmup') return `<span class="tag warm">${esc(T('Aufwärmen'))}${cd}</span>`;
+  if(s.status==='between') return `<span class="tag brk">${esc(T('Satzpause'))}${cd}</span>`;
+  // Satz-/Matchball
+  const N=11, bo=Number(s.bestOf||m.best_of||3), need=Math.floor(bo/2)+1;
+  const gb=(me,op)=>(me+1>=N)&&(me+1-op>=2);
+  const b1=gb(p1,p2), b2=gb(p2,p1);
+  if(s.status==='playing' && (b1||b2)){
+    const isM=((b1?(s.gamesWon1||0):(s.gamesWon2||0))+1)>=need;
+    return `<span class="tag ball">${esc(T(isM?'MATCHBALL':'SATZBALL'))}</span>`;
+  }
+  return `<span class="tag"><span>${esc(T('Satz'))}</span> <span>${((s.games||[]).length)+1}</span></span>`;
+}
+
+// ---- Karten ----
+function cardLive(m){
+  const s=m.state||{}, [p1,p2]=points(m);
+  const g1=s.gamesWon1||0, g2=s.gamesWon2||0, srv=s.cur?Number(s.cur.server):0;
+  const fin=s.status==='finished', mw=Number(s.matchWinner||m.winner||0);
+  const cls=i=>(fin?(mw===i?' win':''):((i===1?p1>p2:p2>p1)?' lead':''));
+  const fl=flags()?'':' nofl';
+  const ptCls=(fin||!m.state||s.status==='warmup')?' dim':'';
+  const row=(i,name,sd,c,r,g,p)=>`<div class="pr${fl}${cls(i)}">${flag(c,r)}
+      <span class="nm">${esc(name||'—')}${seed(sd)}</span>
+      ${(!fin && srv===i)?'<span class="srv" aria-label="Aufschlag"></span>':'<span></span>'}
+      <span class="gw">${m.state?g:''}</span><span class="pt${ptCls}">${m.state?p:'–'}</span></div>`;
+  return `<article class="card live">
+    <div class="ch"><span class="ct">${esc(cLabel(m))}</span><span class="cm">${meta(m)}</span></div>
+    ${row(1,m.player1_name,m.player1_seed,m.player1_country,m.player1_region,g1,p1)}
+    ${row(2,m.player2_name,m.player2_seed,m.player2_country,m.player2_region,g2,p2)}
+    <div class="cf"><span class="gl">${esc(gamesStr(s,null))}</span>${statusTag(m,p1,p2)}</div>
+  </article>`;
+}
+function tallyDone(m){
+  const s=m.state||{};
+  let g1=s.gamesWon1, g2=s.gamesWon2;
+  if(g1==null || g2==null){
+    g1=0; g2=0;
+    String(m.score_text||'').trim().split(/\s+/).forEach(seg=>{ const x=seg.match(/^(\d+)-(\d+)$/); if(!x) return; if(+x[1]>+x[2]) g1++; else if(+x[2]>+x[1]) g2++; });
+  }
+  const w=Number(m.winner||s.matchWinner||0) || (g1>g2?1:(g2>g1?2:0));
+  return {g1,g2,w};
+}
+function cardDone(m){
+  const t=tallyDone(m), s=m.state||{};
+  const extra=(m.result && !/^\s*\d/.test(String(m.result))) ? String(m.result) : (s.retired?'RET':'');
+  const row=(i,name,sd,c,r,g)=>`<div class="rw${t.w&&t.w!==i?' lose':''}">${flag(c,r)}
+      <span class="nm">${esc(name||'—')}${seed(sd)}</span><span class="gw">${g}</span></div>`;
+  return `<article class="card fin">
+    <div class="ch"><span class="ct" style="font-weight:600;font-size:13px;color:var(--muted)">${esc(cLabel(m))}</span><span class="cm">${meta(m)}</span></div>
+    ${row(1,m.player1_name,m.player1_seed,m.player1_country,m.player1_region,t.g1)}
+    ${row(2,m.player2_name,m.player2_seed,m.player2_country,m.player2_region,t.g2)}
+    <div class="cf"><span class="gl">${esc(gamesStr(s,m))}</span>${extra?`<span class="tag">${esc(T(extra))}</span>`:''}</div>
+  </article>`;
+}
+function cardNext(m){
+  const t=tm(m.scheduled_time), c=m.court_no?cLabel(m):'';
+  const pl=(name,sd,cc,r)=>`<div class="pl">${flag(cc,r)}<span class="nm">${esc(name||'—')}${seed(sd)}</span></div>`;
+  return `<article class="card sch">
+    <div class="tm">${esc(t)||'--:--'}${c?`<small>${esc(c)}</small>`:''}</div>
+    <div style="min-width:0">${pl(m.player1_name,m.player1_seed,m.player1_country,m.player1_region)}
+      ${pl(m.player2_name,m.player2_seed,m.player2_country,m.player2_region)}
+      ${meta(m)?`<div class="meta">${meta(m)}</div>`:''}</div>
+  </article>`;
+}
+
+// ---- Listen ----
+const DONE_ST=['confirmed','done','transferred'];
+function lists(){
+  const ms=ALL.filter(inVenue);
+  const live=ms.filter(m=>m.status==='live')
+    .sort((a,b)=>(Number(a.court_id)||99)-(Number(b.court_id)||99));
+  const done=ms.filter(m=>DONE_ST.includes(m.status))
+    .sort((a,b)=>(Date.parse(b.updated_at)||0)-(Date.parse(a.updated_at)||0));
+  const next=ms.filter(m=>m.status==='scheduled')
+    .sort((a,b)=>(a.sort_ts||0)-(b.sort_ts||0) || mno(a)-mno(b));
+  return {live,done,next};
+}
+
+let _html='';
+function render(){
+  const L=lists();
+  $('nLive').textContent=L.live.length; $('nDone').textContent=L.done.length; $('nNext').textContent=L.next.length;
+  if(_firstTab && _ok){ _firstTab=false; if(!L.live.length && L.next.length) TAB='next'; }
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===TAB));
+  $('lb').classList.toggle('off', !L.live.length);
+  let h='';
+  if(TAB==='live'){
+    h=L.live.map(cardLive).join('') || `<div class="empty">${esc(T('Gerade keine laufenden Spiele.'))}</div>`;
+    if(L.live.length && L.next.length) h+=`<div class="sec">${esc(T('Als Nächstes'))}</div>`+L.next.slice(0,3).map(cardNext).join('');
+  } else if(TAB==='done'){
+    h=L.done.map(cardDone).join('') || `<div class="empty">${esc(T('Noch keine beendeten Spiele.'))}</div>`;
+  } else {
+    h=L.next.map(cardNext).join('') || `<div class="empty">${esc(T('Keine weiteren Spiele angesetzt.'))}</div>`;
+  }
+  if(h!==_html){ $('list').innerHTML=h; _html=h; }
+  tick();
+}
+// Countdown-Sekunden direkt setzen (ohne Neuaufbau)
+function tick(){
+  const now=Date.now();
+  document.querySelectorAll('#list [data-ends]').forEach(el=>{ const t=fmt((Number(el.dataset.ends)-now)/1000); if(el.textContent!==t) el.textContent=t; });
+}
+
+function paintHead(){
+  const name=(META&&META.name)||'Squash · Live';
+  $('tname').textContent=name; document.title=name+' · Live';
+  const lg=$('logo'); if(META&&META.logoUrl){ lg.src=META.logoUrl; lg.style.display=''; } else lg.style.display='none';
+}
+function paintSub(msg){
+  if(msg){ $('sub').textContent=msg; return; }
+  const d=new Date(); $('sub').textContent=T('Aktualisiert')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0');
+}
+
+// ---- Daten ----
+async function poll(force){
+  if(_busy || !TID) return; if(document.hidden && !force) return;
+  _busy=true;
+  try{
+    const wantMeta=!META || (Date.now()-_metaAt)>META_MS;
+    const d=await rpcPublic('live_public', { p_tid:TID, p_meta:wantMeta });
+    if(!d){ paintSub(T('Turnier nicht gefunden – bitte Link prüfen.')); $('list').innerHTML=''; _html=''; return; }
+    if(d.meta){ META=d.meta; _metaAt=Date.now(); paintHead(); }
+    ALL=LiveFeed.apply(d.matches||[]);
+    _ok++; paintSub(); render();
+  }catch(e){
+    console.warn('[mobil]', e && (e.message||e));
+    paintSub(/404|PGRST202|live_public/.test(String(e&&e.message)) ? T('Live-Daten noch nicht freigeschaltet (live_public.sql fehlt).') : T('Keine Verbindung – neuer Versuch …'));
+  }finally{ _busy=false; }
+}
+function onLive(p){
+  const next=LiveFeed.patch(ALL,p); if(!next) return;   // nur Spiele, die laut Datenbank live auf diesem Court sind
+  ALL=next; render();
+}
+
+// ---- Bedienung ----
+$('tabs').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-tab]'); if(!b) return;
+  TAB=b.dataset.tab; _firstTab=false;
+  history.replaceState(null,'','#'+TAB); _html=''; render(); window.scrollTo({top:0});
+});
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) poll(true); });
+
+// ---- Start ----
+if(!TID){
+  paintSub(''); $('list').innerHTML=`<div class="empty">${esc(T('Link unvollständig: Turnier fehlt (?t=…).'))}</div>`;
+}else{
+  try{ LiveFeed.start(TID, onLive); }catch(e){}
+  poll(true);
+  setInterval(poll, POLL_MS);
+  setInterval(()=>{ const L=lists(); if(L.live.some(m=>m.state&&m.state.status==='between')) render(); else tick(); }, 1000);
+}
+</script>
+</body>
+</html>

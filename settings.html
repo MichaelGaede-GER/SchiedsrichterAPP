@@ -437,6 +437,16 @@
       </select>
       <div class="hint">„Flagge des Bundeslandes“: Spieler ohne hinterlegtes Bundesland erhalten die Flagge ihres Landes.</div>
     </div>
+    <div class="field" style="border:1px solid var(--line);border-radius:10px;padding:12px 14px">
+      <label>📱 Mobil-Liveticker (öffentlich, ohne Login)</label>
+      <label class="switch">
+        <input type="checkbox" id="mobileFlags" onchange="saveMobileFlags()"><span class="track"></span>
+        <span>Flaggen im Mobil-Liveticker anzeigen</span>
+      </label>
+      <div class="hint">Aus: Land und Bundesland der Spieler werden öffentlich gar nicht ausgegeben (auch nicht im Hintergrund).
+        An: Landes- bzw. Bundeslandflagge neben dem Namen. Änderung wird sofort gespeichert.</div>
+      <div id="mobileLink" style="margin-top:10px"></div>
+    </div>
     <div class="field">
       <label>Wechselzeit zwischen den Ansichten (Sekunden)</label>
       <input type="number" id="liveRotate" min="3" step="1" placeholder="12">
@@ -545,6 +555,7 @@
 <div id="toast" class="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="config.js"></script>
 <script src="store.js"></script>
 <script src="ranking.js"></script>
@@ -625,6 +636,7 @@ async function renderLinks(){
   if(tid){ try{ venues=await Store.getTournamentVenues(); }catch(e){} try{ tcourts=await Store.getTournamentCourts(); }catch(e){} }
 
   const ll=document.getElementById('liveLink');
+  renderMobileLink(base, tid, venues, linkRow);
   // Launcher (Login -> Turnier -> Court): unabhängig vom aktiven Turnier, ein Link für alle Geräte
   const launch = linkRow('📺 Courtanzeige-Launcher (Login → Turnier → Court)', base+'anzeige.html')
                + linkRow('📺 Courtanzeige · Autostart (Fully Kiosk Start-URL)', base+'anzeige.html?auto=1')
@@ -678,6 +690,40 @@ async function renderLinks(){
     return `<div class="clink"><h4>${escS(courtLabel(n,null,S))}${courtName(n,null,S)?` <span class="hint">(Court ${n})</span>`:''}</h4>`+links.map(([tag,rel])=>linkRow(tag, base+rel)).join('')+`</div>`;
   }).join('');
   $('links').innerHTML=(list.length?hint:'')+ (rows||'<span class="hint">Keine Courts.</span>');
+}
+// ---- Mobil-Liveticker: öffentlicher Link + QR-Code ----
+function qrSvg(url){
+  try{ if(typeof qrcode!=='function') return ''; const q=qrcode(0,'M'); q.addData(url); q.make();
+    return q.createSvgTag({cellSize:4, margin:2, scalable:true}); }catch(e){ return ''; }
+}
+function renderMobileLink(base, tid, venues, linkRow){
+  const el=document.getElementById('mobileLink'); if(!el) return;
+  if(!tid){ el.innerHTML='<div class="hint" style="color:#ffd08a">Kein Turnier geöffnet.</div>'; return; }
+  const main=base+'mobil.html?t='+encodeURIComponent(tid);
+  let rows=linkRow('Mobil-Liveticker', main);
+  if((venues||[]).length>1) rows+=venues.map(v=>linkRow('Mobil · '+escS(v.name), main+'&loc='+encodeURIComponent(v.venue_id))).join('');
+  const svg=qrSvg(main);
+  el.innerHTML=rows + (svg?`<div class="row" style="margin-top:10px;align-items:flex-end;gap:12px">
+      <div style="width:150px;height:150px;background:#fff;border-radius:10px;padding:6px">${svg}</div>
+      <div class="hint" style="margin:0">QR-Code zum Aushängen<br><button class="btn-ghost" style="margin-top:6px" onclick="downloadMobileQr()">⬇ QR als Bild</button></div>
+    </div>`:'');
+  el.dataset.url=main;
+}
+function downloadMobileQr(){
+  const url=(document.getElementById('mobileLink')||{}).dataset.url; if(!url) return;
+  const q=qrcode(0,'M'); q.addData(url); q.make();
+  const n=q.getModuleCount(), cell=12, m=4, size=(n+m*2)*cell;
+  const c=document.createElement('canvas'); c.width=c.height=size; const g=c.getContext('2d');
+  g.fillStyle='#fff'; g.fillRect(0,0,size,size); g.fillStyle='#000';
+  for(let r=0;r<n;r++) for(let k=0;k<n;k++) if(q.isDark(r,k)) g.fillRect((k+m)*cell,(r+m)*cell,cell,cell);
+  const a=document.createElement('a'); a.href=c.toDataURL('image/png');
+  a.download='mobil-liveticker_'+((window.__activeTourName||'turnier').replace(/[^\w\-]+/g,'_'))+'.png';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+async function saveMobileFlags(){
+  const on=$('mobileFlags').checked;
+  try{ await Store.saveSettings({mobileFlags:on}); S.mobileFlags=on; toast(on?'Flaggen im Mobil-Liveticker an ✓':'Flaggen im Mobil-Liveticker aus ✓'); }
+  catch(e){ toast('Fehler: '+e.message); $('mobileFlags').checked=!on; }
 }
 function copyText(t){ navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>toast('Link kopiert')); }
 
@@ -1184,6 +1230,7 @@ async function loadSettings(){
   $('liveRotate').value=S.liveRotate!=null?S.liveRotate:12;
   $('liveMode').value=S.liveMode||'rotate';
   $('streamCountry').value=['code','flag','region','none'].includes(S.streamCountry)?S.streamCountry:'code';
+  $('mobileFlags').checked=!!S.mobileFlags;
   $('hlLabels').value=(Array.isArray(S.highlightLabels)?S.highlightLabels:(Store.HL_DEFAULT||['Viertelfinale','Halbfinale','Platz 3/4','Finale'])).join('\n');
   SPONSORS=Array.isArray(S.sponsors)?S.sponsors.slice():[];
   renderSponsors();
@@ -1307,6 +1354,7 @@ async function saveAll(){
     liveRotate:parseInt($('liveRotate').value,10)||12,
     liveMode:$('liveMode').value||'rotate',
     streamCountry:$('streamCountry').value||'code',
+    mobileFlags:$('mobileFlags').checked,
     highlightLabels:($('hlLabels').value||'').split('\n').map(s=>s.trim()).filter(Boolean),
     sponsors:SPONSORS,
     adLeft:[$('adLeft1').value.trim(),$('adLeft2').value.trim()].filter(Boolean),
