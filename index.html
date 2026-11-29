@@ -718,9 +718,16 @@ function breakInfo(s){
   const t=s.timer;
   const isBreak = s.status==='between';                 // nur echter Zwischenstand-Status (kein veraltetes Label)
   if(!isBreak) return null;
-  return { endsAt:(t&&t.endsAt)||0, sec:(t&&t.sec)||0 };
+  return { endsAt:(t&&t.running&&t.endsAt)||0, sec:(t&&t.sec)||0 };
 }
 const brkAnchor = {};
+// Timer-Anzeige: läuft er, zählt die Anzeige gegen den FESTEN Endzeitpunkt des Tablets (data-endsat);
+// pausiert, steht die gemeldete Restzeit still. Sekunden setzt allein tickTimers() – Neuaufbau ändert nichts.
+function cdSec(endsAt, now){ return Math.max(0, Math.ceil((endsAt-(now||Date.now()))/1000)); }
+function timerSpan(cls, endsAt, sec){
+  return endsAt ? `<span class="${cls}" data-endsat="${endsAt}">${fmtMMSS(cdSec(endsAt))}</span>`
+                : `<span class="${cls}">${fmtMMSS(sec||0)}</span>`;
+}
 function batBadge(b){ if(!b||b.level==null) return ''; const lv=b.level; const col=lv<=15?'#ff6b6b':lv<=30?'#ffb020':'#7CFF9B';
   return ` <span class="batb" style="color:${col}">${b.charging?'🔌':'🔋'} ${lv}%</span>`; }
 function durBadge(s){ if(!s||!s.matchStartedAt||s.status==='warmup') return '';
@@ -897,13 +904,7 @@ async function delMatch(id){
   if(!confirm('Spiel wirklich löschen?\n\n'+(m.player1_name||'')+' vs '+(m.player2_name||'')+'\n'+((m.event||m.draw||'')+' '+(m.round||'')))) return;
   try{ await Store.deleteMatch(id); toast('Spiel gelöscht'); load(); }catch(e){ toast('Fehler: '+e.message); }
 }
-function breakEndsAt(id, bi){
-  if(bi.endsAt && bi.endsAt > Date.now()+500) return bi.endsAt;         // vom Court (absoluter Zeitpunkt)
-  const sec=Math.max(0, bi.sec||0);
-  const a=brkAnchor[id];
-  if(!a || a.sec!==sec){ brkAnchor[id]={ sec, endsAt: Date.now()+sec*1000 }; }  // lokal ankern (neu bei geändertem sec)
-  return brkAnchor[id].endsAt;
-}
+
 function upcomingMissing(limit){
   return MATCHES.filter(m=>m.status==='scheduled')
     .sort((a,b)=>(a.sort_ts||0)-(b.sort_ts||0) || tpNum(a)-tpNum(b)).slice(0,limit||20)
@@ -934,10 +935,6 @@ function refreshAlarms(){
   document.querySelectorAll('.court.awaiting').forEach(el=>{
     const at=parseInt(el.dataset.finAt||'0',10);
     if(at && now-at>ALARM_MS) el.classList.add('alarm'); else el.classList.remove('alarm');
-  });
-  document.querySelectorAll('.autocd').forEach(el=>{
-    const at=parseInt(el.dataset.finAt||'0',10);
-    el.textContent=Math.max(0, AUTO_SECS - Math.floor((now-at)/1000))+'s';
   });
   const bar=document.getElementById('confirmBanner');
   if(bar){
@@ -980,19 +977,24 @@ async function autoAssignSweep(){
   }
 }
 setInterval(refreshAlarms, 3000);
-function tickInjury(){
+// ===== Countdown-Takt für ALLE Timer der Verwaltung (wie in den Anzeigen) =====
+// Restzeit wird immer aus dem festen Zeitpunkt berechnet (kein Herunterzählen, keine Drift),
+// läuft mit der Bildwiederholrate und schreibt nur, wenn sich die angezeigte Sekunde ändert.
+function tickTimers(){
   const now=Date.now();
-  document.querySelectorAll('.injtimer, .brktimer, .durtimer').forEach(el=>{
-    let s=null;
-    if(el.dataset.since){ s=Math.floor((now-parseInt(el.dataset.since,10))/1000); }
-    else if(el.dataset.endsat){ s=Math.ceil((parseInt(el.dataset.endsat,10)-now)/1000); }
-    if(s==null) return;
-    s=Math.max(0,s);
-    const t=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
-    if(el.textContent!==t) el.textContent=t;                     // nur bei Sekundenwechsel schreiben
+  document.querySelectorAll('.injtimer[data-since], .injtimer[data-endsat], .brktimer[data-endsat], .durtimer[data-since]').forEach(el=>{
+    const s = el.dataset.since ? Math.max(0, Math.floor((now-parseInt(el.dataset.since,10))/1000))
+                               : cdSec(parseInt(el.dataset.endsat,10), now);
+    const t=fmtMMSS(s);
+    if(el.textContent!==t) el.textContent=t;
+  });
+  document.querySelectorAll('.autocd[data-ends]').forEach(el=>{
+    const t=cdSec(parseInt(el.dataset.ends,10), now)+'s';
+    if(el.textContent!==t) el.textContent=t;
   });
 }
-setInterval(tickInjury, 100);   // häufig prüfen -> Sekunden wechseln pünktlich, nicht im zufälligen 1-s-Raster
+(function tLoop(){ try{ tickTimers(); }catch(e){} requestAnimationFrame(tLoop); })();
+setInterval(()=>{ try{ tickTimers(); }catch(e){} }, 250);   // Absicherung, falls requestAnimationFrame gedrosselt wird (Hintergrund-Tab)
 function checkMissing(){
   const N=Math.max(0, MISS_CHECK||0);
   const miss=upcomingMissing(N); MISSING_ACTIVE=miss.length>0;
@@ -1208,7 +1210,7 @@ function courtCard(cid, venueId, fn){
     const inj = fin ? null : injuryInfo(s);
     const brk = (!fin && !inj) ? breakInfo(s) : null;
     const warm = (!fin && !inj && !brk && s.status==='warmup' && s.timer && s.timer.running) ? s.timer : null;
-    const warmEnds = warm ? (warm.endsAt || (Date.now()+(warm.sec||0)*1000)) : 0;
+
     if(fin){ div.classList.add('awaiting'); div.dataset.finAt=finAt||''; if(finAt && (Date.now()-finAt)>ALARM_MS) div.classList.add('alarm'); }
     if(inj){ div.classList.add('injurypause'); }
     if(brk){ div.classList.add('setbreak'); }
@@ -1221,10 +1223,9 @@ function courtCard(cid, venueId, fn){
                        : `<span class="badge playing">Läuft</span>`;
     const injSpan = inj ? (inj.mode==='up'
         ? `<span class="injtimer" data-since="${inj.since}">${fmtMMSS(Math.floor((Date.now()-inj.since)/1000))}</span>`
-        : `<span class="injtimer" data-endsat="${inj.endsAt||0}">${fmtMMSS(inj.sec||0)}</span>`) : '';
-    const brkEnds = brk ? breakEndsAt(live.id, brk) : 0;
-    const brkSpan = brk ? `<span class="brktimer" data-endsat="${brkEnds}">${fmtMMSS(Math.max(0,Math.ceil((brkEnds-Date.now())/1000)))}</span>` : '';
-    const warmSpan = warm ? `<span class="brktimer" data-endsat="${warmEnds}">${fmtMMSS(Math.max(0,Math.ceil((warmEnds-Date.now())/1000)))}</span>` : '';
+        : timerSpan('injtimer', inj.endsAt||0, inj.sec)) : '';
+    const brkSpan = brk ? timerSpan('brktimer', brk.endsAt, brk.sec) : '';
+    const warmSpan = warm ? timerSpan('brktimer', warm.endsAt||0, warm.sec) : '';
     const metaLeft = fin ? `Ergebnis ${live.result||M_result(s)||''}`
                    : inj ? injSpan
                    : brk ? brkSpan
@@ -1270,6 +1271,7 @@ function renderCourts(){
     list.forEach(cid=> wrap.appendChild(courtCard(cid, null, 'normal')));
   }
   try{ refreshAlarms(); }catch(e){}
+  try{ tickTimers(); }catch(e){}
 }
 
 // Countdown, ab wann ein Spiel gemäß Vorlaufzeit auf den Court kann
@@ -1646,8 +1648,8 @@ function autoConfirmLine(m, at){
   if(!teamAuto && !FLOW_AUTOCONFIRM) return '';
   if(MISSING_ACTIVE) return `<div class="autoline paused">⏸ Automatik pausiert – fehlende Spieler</div>`;
   if(autoOverride.has(m.id)) return `<div class="autoline"><span>⏸ Auto angehalten</span> <button class="btn-ghost btn-xs" onclick="resumeAuto('${m.id}')">Auto fortsetzen</button></div>`;
-  const rem=Math.max(0, AUTO_SECS - Math.floor((Date.now()-(at||0))/1000));
-  return `<div class="autoline"><span>🤖 Auto‑Bestätigung in <b class="autocd" data-fin-at="${at||0}">${rem}s</b></span> <button class="btn-ghost btn-xs" onclick="holdAuto('${m.id}')">Anhalten</button></div>`;
+  const ends=(at||Date.now())+AUTO_SECS*1000;
+  return `<div class="autoline"><span>🤖 Auto‑Bestätigung in <b class="autocd" data-ends="${ends}">${cdSec(ends)}s</b></span> <button class="btn-ghost btn-xs" onclick="holdAuto('${m.id}')">Anhalten</button></div>`;
 }
 
 // ---- Rangliste: Ergebnis zurückschreiben ----
