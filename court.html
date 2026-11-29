@@ -96,10 +96,7 @@
   .midbtn{width:72px;height:72px;border-radius:50%;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:26px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
   .mid-timer{background:var(--blue);color:#fff}
   .mid-undo{background:#2b2b2b;color:#fff;font-size:24px;font-weight:800;position:relative}
-  .mid-undo::before{content:"";position:absolute;inset:-5px;border-radius:50%;z-index:-1;
-    background:conic-gradient(#ffd54a calc(var(--p,0)*1%), #2a2f38 0)}
   .mid-undo.locked{opacity:.35}
-  .mid-undo .ucd{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);font-size:12px;font-weight:900;color:#ffd54a;white-space:nowrap}
   .btn-undo:disabled{opacity:.4;border-color:#555}
   .mid-label{font-size:11px;color:var(--muted);margin-top:-8px}
 
@@ -295,6 +292,15 @@
   .big{font-size:52px;font-weight:900;font-variant-numeric:tabular-nums;margin:6px 0}
   .setline{font-size:22px;font-weight:800;letter-spacing:1px;font-variant-numeric:tabular-nums;color:#cfe0ff;margin:2px 0 14px}
   .undocd{margin-top:12px;font-weight:800;font-size:18px}
+  /* Spielende: großer Undo-Knopf mit 20-s-Countdown (nur direkt nach dem Matchball) */
+  .undobig{display:flex;flex-direction:column;align-items:center;gap:8px;margin:16px auto 4px;width:min(540px,100%)}
+  .undobig button{width:100%;min-height:84px;border:0;border-radius:18px;background:#ffd54a;color:#241800;font:inherit;font-weight:900;
+    font-size:clamp(22px,3.6vh,30px);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:16px;
+    box-shadow:0 0 0 4px rgba(255,213,74,.25),0 8px 24px rgba(0,0,0,.45)}
+  .undobig button:active{transform:scale(.98)}
+  .undobig .usec{background:#241800;color:#ffd54a;border-radius:12px;padding:4px 14px;font-variant-numeric:tabular-nums;min-width:84px}
+  .undobar{width:100%;height:8px;border-radius:99px;background:#2a2f38;overflow:hidden}
+  .undobar i{display:block;height:100%;width:100%;background:#ffd54a;transition:width .25s linear}
   .undocd.active{color:#ffd54a}
   .undocd.locked{color:#9fb3cc}
   .row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:12px}
@@ -689,12 +695,13 @@
   <div id="doneWinner" class="big"></div>
   <div id="doneSets" class="setline"></div>
   <p id="doneResult"></p>
-  <p id="doneMsg">Das nächste Spiel wird von der Turnierleitung gestartet.</p>
-  <div id="donePreview" style="margin-top:10px"></div>
-  <div class="row">
-    <button id="doneUndoBtn" class="btn btn-gray" onclick="undoFinish()">↶ Undo letzter Punkt</button>
+  <div id="doneUndoBox" class="undobig">
+    <button id="doneUndoBtn" onclick="undoFinish()"><span>↶ Undo letzter Punkt</span><span class="usec" id="doneUndoSec">20 s</span></button>
+    <div class="undobar"><i id="doneUndoBar"></i></div>
   </div>
   <p id="undoCountdown" class="undocd"></p>
+  <p id="doneMsg">Das nächste Spiel wird von der Turnierleitung gestartet.</p>
+  <div id="donePreview" style="margin-top:10px"></div>
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -851,20 +858,22 @@ function onFinished(local){
 }
 function startUndoWindow(){
   finishLocked=false;
-  const btn=document.getElementById('doneUndoBtn'), cd=document.getElementById('undoCountdown');
-  if(btn){ btn.style.display=''; btn.disabled=false; }
-  let left=UNDO_SECONDS;
-  if(cd){ cd.className='undocd active'; cd.textContent='„Undo letzter Punkt" noch '+left+' s möglich'; }
-  clearInterval(finishTimer);
-  finishTimer=setInterval(()=>{
-    left--;
-    if(cd) cd.textContent='„Undo letzter Punkt" noch '+left+' s möglich';
+  const box=document.getElementById('doneUndoBox'), cd=document.getElementById('undoCountdown');
+  if(box) box.style.display='';
+  if(cd){ cd.className='undocd'; cd.textContent=''; }
+  const until=(finishedAtTs||Date.now())+UNDO_SECONDS*1000;      // fester Endzeitpunkt ab Matchball
+  const paint=()=>{
+    const left=Math.max(0,until-Date.now());
+    setText('doneUndoSec', Math.ceil(left/1000)+' s');
+    const bar=document.getElementById('doneUndoBar'); if(bar) bar.style.width=(left/(UNDO_SECONDS*1000)*100).toFixed(1)+'%';
     if(left<=0){ clearInterval(finishTimer); lockFinished(); }
-  }, 1000);
+  };
+  clearInterval(finishTimer); paint();
+  if(!finishLocked) finishTimer=setInterval(paint, 250);
 }
 function lockFinished(){ finishLocked=true; clearInterval(finishTimer); applyLockedUI(); }
 function applyLockedUI(){
-  const btn=document.getElementById('doneUndoBtn'); if(btn) btn.style.display='none';
+  const box=document.getElementById('doneUndoBox'); if(box) box.style.display='none';
   const cd=document.getElementById('undoCountdown');
   if(cd){ cd.className='undocd locked'; cd.textContent='🔒 Match abgeschlossen – warte auf die nächste Zuweisung der Turnierleitung.'; }
 }
@@ -1211,7 +1220,7 @@ function render(){
         <div class="score">${s.g.p1}</div>
       </div>
       <div class="mid">
-        <button id="undoBtn" class="midbtn mid-undo locked" onclick="undo()">↶<span class="ucd" id="undoCd"></span></button><div class="mid-label">Undo</div>
+        <button id="undoBtn" class="midbtn mid-undo" onclick="undo()">↶</button><div class="mid-label">Undo</div>
         <button class="midbtn mid-timer" onclick="show('ovTimer')">⏱</button>
       </div>
       <div class="panel right" onclick="point(2)">
@@ -1409,20 +1418,18 @@ function renderIdle(app){
 
 // ============ AKTIONEN ============
 function point(who){ if(finishLocked) return; if(!M||M.status!=='playing') return; M.point(who); undoOpen(); afterChange(); }
-// ===== Undo letzter Punkt: nur innerhalb von 20 s nach dem letzten Punkt (Vertipper), immer nur EIN Schritt =====
+// ===== Undo letzter Punkt =====
+// Während des Spiels (und in der Satzpause) ohne Zeitlimit über den Button in der Mitte.
+// Die 20-Sekunden-Grenze gilt nur nach dem Matchball (großer Undo-Knopf im Spielende-Dialog).
 // Die Turnierleitung (Kontrollseite) kann unabhängig davon jederzeit zurücknehmen.
-const UNDO_WINDOW_MS=20000;
-let UNDO_UNTIL=0;
-function undoOpen(){ UNDO_UNTIL=Date.now()+UNDO_WINDOW_MS; paintUndo(); }
-function undoAllowed(){ return Date.now()<UNDO_UNTIL; }
+let UNDO_UNTIL=0;                                    // (Altwert, nicht mehr genutzt)
+function undoOpen(){ paintUndo(); }
+function canUndo(){ return !!(M && M.history && M.history.length) && !finishLocked; }
 function paintUndo(){
-  const left=Math.max(0,UNDO_UNTIL-Date.now()), on=left>0, sec=Math.ceil(left/1000);
-  const b=document.getElementById('undoBtn');
-  if(b){ b.classList.toggle('locked',!on); b.style.setProperty('--p', on?(left/UNDO_WINDOW_MS*100).toFixed(1):'0');
-    const cd=document.getElementById('undoCd'); const t=on?(sec+' s'):''; if(cd && cd.textContent!==t) cd.textContent=t; }
+  const on=canUndo();
+  const b=document.getElementById('undoBtn'); if(b) b.classList.toggle('locked',!on);
   const r=document.querySelector('#ovRest .btn-undo'); if(r) r.disabled=!on;
 }
-setInterval(paintUndo, 250);
 function toggleServeSide(){ if(!M||M.status!=='playing') return; M.side=(M.side==='R')?'L':'R';
   if(M.serveStart && M.server) M.serveStart['p'+M.server]=M.side;   // Startseite für diesen Spieler merken (fängt er immer links an -> künftig gleich L)
   render(); sync(); }
@@ -1478,16 +1485,17 @@ function undoCore(){
 }
 function undo(){
   if(finishLocked) return;
-  if(!undoAllowed()){ toast(T('Undo nur bis 20 s nach dem letzten Punkt')); return; }
-  // Kam der Punkt aus einer Entscheidung (Stroke / No Let), wird diese mit zurückgenommen (sonst bliebe sie im Livestream stehen)
-  try{ const d=M&&M.decisions; const ld=d&&d[d.length-1];
-    if(ld && (ld.type==='Stroke'||ld.type==='No Let') && ld.t>=UNDO_UNTIL-UNDO_WINDOW_MS-500) d.pop(); }catch(e){}
-  if(undoCore()){ UNDO_UNTIL=0; paintUndo(); }
+  if(!canUndo()) return;
+  // Kam der zurückgenommene Punkt aus einer Entscheidung (Stroke / No Let), wird diese mit entfernt
+  // (sonst bliebe sie im Livestream stehen). Erkennung: Entscheidung wurde genau beim aktuellen Spielstand protokolliert.
+  try{ const d=M.decisions; const ld=d&&d[d.length-1];
+    if(ld && (ld.type==='Stroke'||ld.type==='No Let') && ld.game===M.games.length+1
+       && ld.p1===M.g.p1 && ld.p2===M.g.p2) d.pop(); }catch(e){}
+  if(undoCore()) paintUndo();
 }
 function undoFromRest(){
   if(finishLocked || !M || M.status!=='between') return;
-  if(!undoAllowed()){ toast(T('Undo nur bis 20 s nach dem letzten Punkt')); return; }
-  const r=undoCore(); if(r){ UNDO_UNTIL=0; paintUndo(); }
+  const r=undoCore(); if(r) paintUndo();
   if(r && M.status==='playing') toast('Satzende zurückgenommen · '+M.g.p1+' – '+M.g.p2, 3500);
 }
 function letDecide(what){ hide('ovLet'); if(what==='let') return; point(what); }
