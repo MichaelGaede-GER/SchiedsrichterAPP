@@ -486,6 +486,10 @@
         <b>admin</b> = alles · <b>director</b> = Turnierleitung · <b>office</b> = Dateneingabe/Ergebnisse · <b>referee</b> = Court‑Tablet · <b>viewer</b> = Anzeige/nur ansehen.
       </div>
       <div class="row">
+        <select id="memUser" onchange="onMemUserPick()" style="flex:1;min-width:200px;display:none;background:#0f141c;color:#e7edf5;border:1px solid #2a3444;border-radius:8px;padding:9px 10px;font:inherit">
+          <option value="">— Konto wählen —</option></select>
+        <select id="memPick" onchange="onMemPick()" style="display:none;flex:1;min-width:200px;background:#0f141c;color:#e7edf5;border:1px solid #2a3444;border-radius:8px;padding:9px 10px;font:inherit">
+          <option value="">— Konto wählen —</option></select>
         <input type="email" id="memEmail" placeholder="konto@beispiel.de" style="flex:1;min-width:200px">
         <select id="memRole">
           <option value="referee">Referee (Court)</option>
@@ -911,13 +915,39 @@ $('sponsorFile').addEventListener('change',async e=>{
 
 // ===== Turnier-Mitglieder (Admin/Director) =====
 const MEM_ROLES=['admin','director','office','referee','viewer'];
+// Konten aus „Benutzer & Rollen“ als Auswahl (nur wenn die Liste lesbar ist, sonst freie E-Mail-Eingabe)
+let ALL_USERS=null, MEMBER_IDS=new Set();
+async function loadAllUsers(){
+  if(ALL_USERS) return ALL_USERS;
+  try{ ALL_USERS=(Auth.listUsers ? await Auth.listUsers() : null)||null; }catch(e){ ALL_USERS=null; }
+  return ALL_USERS;
+}
+function renderMemUserSelect(){
+  const sel=$('memUser'), inp=$('memEmail');
+  if(!Array.isArray(ALL_USERS) || !ALL_USERS.length){ sel.style.display='none'; inp.style.display=''; return; }
+  const free=ALL_USERS.filter(u=>u.email && !MEMBER_IDS.has(u.id))
+    .slice().sort((a,b)=>String(a.email).localeCompare(String(b.email)));
+  const cur=sel.value;
+  sel.innerHTML='<option value="">'+(free.length?'— Konto wählen —':'— alle Konten sind bereits Mitglied —')+'</option>'
+    + free.map(u=>`<option value="${escS(u.email)}" data-role="${escS(u.role||'')}">${escS(u.email)}${u.role?(' · '+escS(Auth.ROLE_LABEL[u.role]||u.role)):''}</option>`).join('');
+  if(free.some(u=>u.email===cur)) sel.value=cur;
+  sel.style.display=''; inp.style.display='none';
+}
+// Rolle aus „Benutzer & Rollen“ vorbelegen – im Dropdown daneben jederzeit änderbar
+function onMemUserPick(){
+  const o=$('memUser').selectedOptions[0]; const r=o?o.dataset.role:'';
+  if(r && MEM_ROLES.includes(r)) $('memRole').value=r;
+}
 async function initMembers(){
   const card=document.getElementById('membersCard');
   const tid=Store.activeTournament();
   if(!tid){ if(card){ card.style.display=''; document.getElementById('memBody').innerHTML='<tr><td colspan="3" class="hint" style="padding:10px">Kein aktives Turnier gewählt.</td></tr>'; } return; }
   if(card) card.style.display='';
+  await loadAllUsers();
   try{
     const members=await Auth.listMembers(tid);
+    MEMBER_IDS=new Set(members.map(u=>u.user_id));
+    renderMemUserSelect();
     const body=document.getElementById('memBody');
     if(!members.length){ body.innerHTML='<tr><td colspan="3" class="hint" style="padding:10px">Noch keine Mitglieder.</td></tr>'; return; }
     body.innerHTML=members.map(u=>{
@@ -933,9 +963,10 @@ async function initMembers(){
 }
 async function addMember(){
   const tid=Store.activeTournament(); if(!tid){ toast('Kein aktives Turnier'); return; }
-  const email=($('memEmail').value||'').trim(); const role=$('memRole').value;
-  if(!email){ toast('Bitte E-Mail eingeben'); return; }
-  try{ await Auth.addMember(tid,email,role); $('memEmail').value=''; await initMembers(); toast('Mitglied hinzugefügt'); }
+  const useSel=$('memUser').style.display!=='none';
+  const email=((useSel?$('memUser').value:$('memEmail').value)||'').trim(); const role=$('memRole').value;
+  if(!email){ toast(useSel?'Bitte ein Konto wählen':'Bitte E-Mail eingeben'); return; }
+  try{ await Auth.addMember(tid,email,role); $('memEmail').value=''; $('memUser').value=''; await initMembers(); toast('Mitglied hinzugefügt'); }
   catch(e){ toast('Fehler: '+e.message); }
 }
 async function changeMemberRole(uid,role){
@@ -982,7 +1013,8 @@ async function initUserAdmin(){
 }
 async function changeRole(sel){
   const uid=sel.dataset.uid, role=sel.value;
-  try{ await Auth.setUserRole(uid,role); toast('Rolle gespeichert: '+(Auth.ROLE_LABEL[role]||role)); }
+  try{ await Auth.setUserRole(uid,role); toast('Rolle gespeichert: '+(Auth.ROLE_LABEL[role]||role));
+    if(Array.isArray(ALL_USERS)){ const u=ALL_USERS.find(x=>x.id===uid); if(u){ u.role=role; renderMemUserSelect(); } } }
   catch(e){ toast('Fehler: '+e.message); }
 }
 
