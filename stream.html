@@ -85,6 +85,14 @@
   .psabar .ps-g{background:#1b1b1b;color:#fff;display:flex;align-items:center;justify-content:center;min-width:1.5em;padding:0 .35em;font-size:1.05em}
   .psabar .ps-pts{background:#fff;color:#111;display:flex;align-items:center;justify-content:center;padding:0 .6em;font-variant-numeric:tabular-nums;letter-spacing:.06em}
   .psabar .ps-dot{width:.34em;height:.34em;border-radius:50%;background:#1a9bff;flex:0 0 auto;margin:0 .1em}
+  .psabar .ps-sh{width:.3em;min-width:8px;flex:0 0 auto}
+  /* Schiedsrichter-Entscheidung als Fahne direkt über dem Spielstand */
+  .psadec{white-space:nowrap;font-weight:900;letter-spacing:.08em;font-size:17px;padding:5px 20px;border-radius:10px 10px 0 0;margin-bottom:-6px;color:#fff;box-shadow:0 -3px 14px rgba(0,0,0,.25)}
+  .psadec.stroke{background:#c0392b}
+  .psadec.let{background:#e0a800;color:#241800}
+  .psadec.nolet{background:#5f6670}
+  .decwrap{display:flex;justify-content:center;margin-bottom:-2px}
+  .decwrap .psadec{margin-bottom:0;font-size:min(2.2vw,22px)}
   .psasets{display:flex;justify-content:center;align-items:center;gap:7px;width:100%}
   .psasets .ps-set{background:#1b1b1b;color:#e8eef7;border-radius:6px;padding:2px 11px;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;box-shadow:0 3px 12px rgba(0,0,0,.3)}
   .statframe{background:rgba(6,10,16,.96);border:2px solid rgba(255,255,255,.16);border-radius:22px;padding:24px 30px;max-width:min(90vw,1000px);box-shadow:0 20px 80px rgba(0,0,0,.55);color:#fff;text-align:center}
@@ -293,9 +301,34 @@ function liveState(){
     p1raw:MATCH.player1_name||'', p2raw:MATCH.player2_name||'',
     cc1:(MATCH.player1_country||'').toUpperCase(), cc2:(MATCH.player2_country||'').toUpperCase(),
     decisions:s.decisions||[], bestOf:s.bestOf||MATCH.best_of||3,
+    lastDec:s.lastDec||null, lang:s.lang||null,
   };
 }
 
+// ---- Sprache der Stream-Anzeige: folgt dem Schiedsrichter-Tablet dieses Courts (state.lang) ----
+// Vorrang: &lang=de|en im Link. Die Court-Anzeige (view=scoreboard) bleibt unverändert.
+const LANG_PARAM=(params.get('lang')||'').toLowerCase();
+let STREAM_LANG='de';
+function curLang(){
+  if(LANG_PARAM==='de'||LANG_PARAM==='en') return LANG_PARAM;
+  const l=MATCH&&MATCH.state&&MATCH.state.lang; if(l==='en'||l==='de') STREAM_LANG=l;   // letzte bekannte Sprache merken (für Vorschau ohne Spiel)
+  return STREAM_LANG;
+}
+function L(de,en){ return (VIEW!=='scoreboard' && curLang()==='en') ? en : de; }
+// Letzte Schiedsrichter-Entscheidung (Let / No Let / Stroke) der letzten 5 s -> {cls, txt}
+const DEC_MS=5000;
+function lastDecision(d){
+  if(!d) return null;
+  const list=(d.decisions||[]).slice(); if(d.lastDec) list.push(d.lastDec);
+  let last=null; list.forEach(x=>{ if(x && x.t && (!last || x.t>=last.t)) last=x; });
+  if(!last || (Date.now()-last.t)>DEC_MS) return null;
+  const who = last.player===1 ? d.p1raw : (last.player===2 ? d.p2raw : '');
+  if(last.type==='Stroke') return { cls:'stroke', txt:'STROKE'+(who?(' · '+who.toUpperCase()):'') };
+  if(last.type==='Let') return { cls:'let', txt:'LET' };
+  if(last.type==='No Let') return { cls:'nolet', txt:'NO LET' };
+  return null;
+}
+function decFlag(d){ const x=lastDecision(d); return x?`<div class="decwrap"><div class="psadec ${x.cls}">${escS(x.txt)}</div></div>`:''; }
 function setBg(){
   const el=document.documentElement, bd=document.body;
   if(VIEW==='scoreboard'){ el.style.background='#0b0f1c'; bd.style.background='#0b0f1c'; return; }  // Anzeige = eigener dunkler Screen
@@ -580,11 +613,11 @@ function nextBlock(limit){
     const fl1=flagSpan(m.player1_country,'flagimg','width:34px;height:23px;box-shadow:0 0 0 1px rgba(255,255,255,.15)',m.player1_region);
     const fl2=flagSpan(m.player2_country,'flagimg','width:34px;height:23px;box-shadow:0 0 0 1px rgba(255,255,255,.15)',m.player2_region);
     return `<div class="mo-card${i===0?' first':''}">
-      <div class="mo-when"><div class="mo-time">${escS(t)||'--:--'}</div><div class="mo-lbl">${i===0?'als nächstes':'später'}</div></div>
+      <div class="mo-when"><div class="mo-time">${escS(t)||'--:--'}</div><div class="mo-lbl">${i===0?L('als nächstes','next'):L('später','later')}</div></div>
       <div class="mo-cbody">
         <div class="mo-crow">${fl1}<b>${escS(m.player1_name)}</b> <span class="mo-vs">vs</span> ${fl2}<b>${escS(m.player2_name)}</b></div>
         ${cat?`<div class="mo-cmeta">${cat}</div>`:''}
-        ${m.referee?`<div class="mo-cref"><b>Schiri:</b> ${escS(m.referee)}</div>`:''}
+        ${m.referee?`<div class="mo-cref"><b>${L('Schiri:','Ref:')}</b> ${escS(m.referee)}</div>`:''}
       </div>
     </div>`;
   }).join('')+`</div>`;
@@ -596,7 +629,7 @@ function viewMatchOver(d){
     ${logo}
     <div class="mo-players">${escS(d.p1raw)} <span class="mo-vs2">vs</span> ${escS(d.p2raw)}</div>
     <div class="mo-score">${d.g1}–${d.g2}${sets?`<span class="mo-sets">${escS(sets)}</span>`:''}</div>
-    <div class="mo-heading">Nächste Spiele auf ${escS(cText())}</div>
+    <div class="mo-heading">${L('Nächste Spiele auf','Next matches on')} ${escS(cText())}</div>
     ${nextBlock(3)}
   </div></div>`;
 }
@@ -604,7 +637,7 @@ function viewUpcoming(){
   const up=upcomingForCourt();
   if(!up.length) return `<div class="idle">${escS(cText())}</div>`;
   const logo=(SET&&SET.logoUrl)?`<img class="mo-logo" src="${SET.logoUrl}" alt="">`:'';
-  return `<div class="mo"><div class="mo-frame">${logo}<div class="mo-heading">Nächste Spiele auf ${escS(cText())}</div>${nextBlock(4)}</div></div>`;
+  return `<div class="mo"><div class="mo-frame">${logo}<div class="mo-heading">${L('Nächste Spiele auf','Next matches on')} ${escS(cText())}</div>${nextBlock(4)}</div></div>`;
 }
 
 // ---- Timer-Anzeige (aus den Spieldaten, lokal heruntergezählt) ----
@@ -616,7 +649,10 @@ function timerInfo(){
   else if(!t.running && t.sec>0){ left=t.sec; }   // pausiert
   else return null;
   let label=t.label||'Timer';
-  if(/aufwärm|warm/i.test(label)){ const w=warmSplit(left); left=w.sec; label=w.last?'Spielbeginn in':'Aufwärmen'; }   // 4:00, dann 1:00
+  if(/aufwärm|warm/i.test(label)){ const w=warmSplit(left); left=w.sec; label=w.last?L('Spielbeginn in','Match starts in'):L('Aufwärmen','Warm-up'); }   // 4:00, dann 1:00
+  else if(/satzpause|interval/i.test(label)) label=L('Satzpause','Game interval');
+  else if(/verletz|injury/i.test(label)) label=L('Verletzung','Injury');
+  else if(/timeout/i.test(label)) label='Timeout';
   return { label, left, paused:!t.running };
 }
 function paintTimer(){
@@ -626,8 +662,8 @@ function paintTimer(){
   // Court-Anzeige (scoreboard): Timer nur groß in der Mitte, kein Banner oben
   if(!info || hidePsaBreak || VIEW==='scoreboard'){ if(el.style.display!=='none') el.style.display='none'; return; }
   if(el.style.display!=='flex') el.style.display='flex';
-  const hint = warmHintOn(liveState()) ? `<span class="hint">${escS(WARM_HINT)}</span>` : '';
-  const head=`<span class="lbl">${info.label}${info.paused?' · Pause':''}</span>`, txt=fmtT(info.left);
+  const hint = warmHintOn(liveState()) ? `<span class="hint">${escS(L(WARM_HINT,'Change sides at half time of the warm-up'))}</span>` : '';
+  const head=`<span class="lbl">${info.label}${info.paused?L(' · Pause',' · paused'):''}</span>`, txt=fmtT(info.left);
   // Nur die Sekunden-Zahl ändern; Banner nur neu aufbauen, wenn sich Beschriftung/Hinweis ändern
   if(el.dataset.head!==head+hint){ el.innerHTML=`${head}<span class="clk">${txt}</span>${hint}`; el.dataset.head=head+hint; return; }
   const clk=el.querySelector('.clk'); if(clk && clk.textContent!==txt) clk.textContent=txt;
@@ -659,19 +695,23 @@ function viewPsa(d){
   const N=11, need=Math.floor((d.bestOf||3)/2)+1;
   const gb=(me,opp)=>(me+1>=N)&&(me+1-opp>=2);
   let ball='';
-  if(d.mstatus==='playing'){
+  const dec=lastDecision(d);
+  if(dec){ ball=`<div class="psadec ${dec.cls}">${escS(dec.txt)}</div>`; }        // Entscheidung hat Vorrang vor Satz-/Matchball
+  else if(d.mstatus==='playing'){
     const b1=gb(d.pts1,d.pts2), b2=gb(d.pts2,d.pts1);
     if(b1||b2){ const who=b1?d.p1raw:d.p2raw; const gw=(b1?d.g1:d.g2)+1; const isMatch=gw>=need;
-      ball=`<div class="psaball ${isMatch?'match':'set'}">${isMatch?'MATCHBALL':'SATZBALL'} · ${escS(who)}</div>`; }
+      ball=`<div class="psaball ${isMatch?'match':'set'}">${isMatch?L('MATCHBALL','MATCH BALL'):L('SATZBALL','GAME BALL')} · ${escS(who)}</div>`; }
   }
   return `<div class="psawrap">
     ${ball}
     <div class="psabar" data-fs="${fs}" style="font-size:${fs}px">
+      ${d.shirt1?`<span class="ps-sh" style="background:${escS(d.shirt1)}"></span>`:''}
       <span class="ps-name n1"><span class="ps-t">${escS(d.p1raw)}</span>${d.cc1?` <span class="ps-cc">(${escS(d.cc1)})</span>`:''}${dot1}</span>
       <span class="ps-g">${d.g1}</span>
       <span class="ps-pts">${d.pts1} - ${d.pts2}</span>
       <span class="ps-g">${d.g2}</span>
       <span class="ps-name n2">${dot2}<span class="ps-t">${escS(d.p2raw)}</span>${d.cc2?` <span class="ps-cc">(${escS(d.cc2)})</span>`:''}</span>
+      ${d.shirt2?`<span class="ps-sh" style="background:${escS(d.shirt2)}"></span>`:''}
     </div>
     ${sets?`<div class="psasets">${sets}</div>`:''}
   </div>`;
@@ -723,7 +763,7 @@ function viewSetBreak(d){
     ${logo}
     <div class="sb-players"><span>${escS(d.p1raw)}</span><span class="sb-vs">vs</span><span>${escS(d.p2raw)}</span></div>
     ${sets?`<div class="sb-sets">${sets}</div>`:''}
-    <div class="sb-timer"><span>SATZPAUSE</span>${clk}</div>
+    <div class="sb-timer"><span>${L('SATZPAUSE','GAME INTERVAL')}</span>${clk}</div>
   </div></div>`;
 }
 function renderPsaLayers(d){
@@ -770,6 +810,7 @@ function viewFull(d){
   const setCells=cols=>cols.map(c=>`<div class="set ${c&&c.win?'win':''}">${c?c.v:''}</div>`).join('');
   const title=(SET&&SET.tournamentName)||'';
   return `<div class="fs">
+    ${decFlag(d)}
     <div class="title"><span>${[title,d.event,d.round].filter(Boolean).join(' — ')}</span>
       <span class="r">${cName()?escS(cName()):('Court: '+COURT)}&nbsp;&nbsp;${clock()}</span></div>
     <div class="rowline"><div class="frow">
@@ -789,6 +830,7 @@ function viewModern(d){
   const cols1=setCols(d,1), cols2=setCols(d,2);
   const cells=cols=>cols.map(c=>`<div class="set skew"><span>${c?c.v:''}</span></div>`).join('');
   return `<div class="mod">
+    ${decFlag(d)}
     ${flagDiv(d.c1,'flagtop flagimg','',d.r1)}
     <div class="mrow">
       <div class="name skew"><span class="t">${d.p1}${d.server===1?' •':''}</span></div>
@@ -885,6 +927,9 @@ setInterval(()=>{ if(VIEW!=='scoreboard') return; const d=liveState();
   const needs = d && ((d.timer&&d.timer.running) || d.mstatus==='warmup' || d.mstatus==='between' || d.mstatus==='finished' || (dec&&dec.t&&(Date.now()-dec.t)<6000));
   if(needs) render();
 }, 1000); // Court-Anzeige: Timer-Countdown, Entscheidungs-Overlay (5s), Match-Over -> Next
+let _decShown=false;
+setInterval(()=>{ if(VIEW==='scoreboard') return; const on=!!lastDecision(liveState());
+  if(on || _decShown) render(); _decShown=on; }, 500);   // Entscheidungs-Fahne ein-/ausblenden
 // ---- Zurück zum Anzeige-Launcher (nur wenn über anzeige.html gestartet: ?launcher=1) ----
 // 3 s lange drücken (Touch/Maus) oder Esc -> anzeige.html?pick=1 (Auswahl statt Autostart). OBS-Links bleiben unberührt.
 (function(){

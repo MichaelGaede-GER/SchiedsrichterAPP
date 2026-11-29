@@ -489,6 +489,8 @@
     'Nur im laufenden Satz möglich': 'Only possible during a game',
     // Verletzung / Physio
     'Verletzungs-/Auszeit-Timer': 'Injury / time-out timer',
+    'Verletzung / Auszeit': 'Injury / time-out',
+    'Undo nur bis 20 s nach dem letzten Punkt': 'Undo only within 20 s of the last point',
     'Beide / Contributed · 15:00': 'Contributed · 15:00',
     'Gegner unbeabsichtigt · 15:00': 'Opponent-inflicted (accidental) · 15:00',
     'Angemessene Zeit (Referee)': 'Reasonable time (referee)',

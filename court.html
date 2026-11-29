@@ -95,7 +95,12 @@
   .mid{grid-column:2;grid-row:1 / span 2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-width:78px}
   .midbtn{width:72px;height:72px;border-radius:50%;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:26px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
   .mid-timer{background:var(--blue);color:#fff}
-  .mid-undo{background:#2b2b2b;color:#fff;font-size:24px;font-weight:800}
+  .mid-undo{background:#2b2b2b;color:#fff;font-size:24px;font-weight:800;position:relative}
+  .mid-undo::before{content:"";position:absolute;inset:-5px;border-radius:50%;z-index:-1;
+    background:conic-gradient(#ffd54a calc(var(--p,0)*1%), #2a2f38 0)}
+  .mid-undo.locked{opacity:.35}
+  .mid-undo .ucd{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);font-size:12px;font-weight:900;color:#ffd54a;white-space:nowrap}
+  .btn-undo:disabled{opacity:.4;border-color:#555}
   .mid-label{font-size:11px;color:var(--muted);margin-top:-8px}
 
   /* Fußzeile: eine Zeile (Satzergebnisse · Satzstand · kleines Logo) */
@@ -310,6 +315,13 @@
   .selbig{width:100%;background:#0f141c;color:#fff;border:1px solid #2a3444;border-radius:12px;padding:12px 14px;font:inherit;font-size:16px}
   .pennext{margin:10px 0;font-size:14px;color:#cfe0ff;text-align:left}
   .pennext b{color:#fff}
+  .injgrp{border:1px solid #2a3140;border-radius:14px;padding:10px 12px 12px;margin:12px 0 0;background:#12161d;text-align:left}
+  .injgrp .injh{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:900;letter-spacing:.04em;margin:0 0 4px}
+  .injgrp .injh::before{content:"";width:6px;height:22px;border-radius:3px;background:currentColor}
+  .injgrp.ia{border-color:#7a5a12}.injgrp.ia .injh{color:#ffd08a}
+  .injgrp.ib{border-color:#7a2a2f}.injgrp.ib .injh{color:#ff9a9d}
+  .injgrp.ic{border-color:#244a6e}.injgrp.ic .injh{color:#8fd0ff}
+  .injgrp .row{margin-top:8px}
   .row.inj{gap:10px}
   .row.inj .choice{font-size:15px;padding:14px}
   .cbadges{display:flex;gap:5px;margin-top:4px;justify-content:center}
@@ -567,26 +579,32 @@
   </div>
 
   <div id="penInjury">
-  <h3 class="sech">Verletzungs-/Auszeit-Timer</h3>
-  <div class="row inj">
-    <button class="choice" onclick="startInjury(180,'Selbst verschuldet')">Selbst verschuldet · 3:00</button>
-    <button class="choice" onclick="startInjury(900,'Beide / Contributed')">Beide / Contributed · 15:00</button>
+  <div class="injgrp ia">
+    <div class="injh">Verletzung / Auszeit</div>
+    <div class="row inj">
+      <button class="choice" onclick="startInjury(180,'Selbst verschuldet')">Selbst verschuldet · 3:00</button>
+      <button class="choice" onclick="startInjury(900,'Beide / Contributed')">Beide / Contributed · 15:00</button>
+    </div>
+    <div class="row inj">
+      <button class="choice" onclick="startInjury(900,'Gegner (unbeabsichtigt)')">Gegner unbeabsichtigt · 15:00</button>
+      <button class="choice" onclick="startInjuryOpen('Angemessene Zeit')">Angemessene Zeit (Referee)</button>
+    </div>
   </div>
-  <div class="row inj">
-    <button class="choice" onclick="startInjury(900,'Gegner (unbeabsichtigt)')">Gegner unbeabsichtigt · 15:00</button>
-    <button class="choice" onclick="startInjuryOpen('Angemessene Zeit')">Angemessene Zeit (Referee)</button>
+  <div class="injgrp ib">
+    <div class="injh">Blutverletzung</div>
+    <div class="row inj">
+      <button class="choice" onclick="startInjury(300,'Blutend – selbst')">Blutend – selbst · 5:00</button>
+      <button class="choice" onclick="startInjuryOpen('Blutend – beide (angemessen)')">Blutend – beide · angemessen</button>
+    </div>
+    <div class="row inj">
+      <button class="choice" onclick="startInjuryOpen('Blutend – Gegner (angemessen)')">Blutend – Gegner · angemessen</button>
+    </div>
   </div>
-  <h3 class="sech" style="margin-top:14px">Blutverletzung</h3>
-  <div class="row inj">
-    <button class="choice" onclick="startInjury(300,'Blutend – selbst')">Blutend – selbst · 5:00</button>
-    <button class="choice" onclick="startInjuryOpen('Blutend – beide (angemessen)')">Blutend – beide · angemessen</button>
-  </div>
-  <div class="row inj">
-    <button class="choice" onclick="startInjuryOpen('Blutend – Gegner (angemessen)')">Blutend – Gegner · angemessen</button>
-  </div>
-  <h3 class="sech" style="margin-top:14px">Ausrüstung</h3>
-  <div class="row inj">
-    <button class="choice" onclick="startInjury(120,'Defekte Ausrüstung')">Defekte Ausrüstung · 2:00</button>
+  <div class="injgrp ic">
+    <div class="injh">Ausrüstung</div>
+    <div class="row inj">
+      <button class="choice" onclick="startInjury(120,'Defekte Ausrüstung')">Defekte Ausrüstung · 2:00</button>
+    </div>
   </div>
   </div>
   <div class="row"><button class="btn btn-gray" onclick="hide('ovPenalty')">Schließen</button></div>
@@ -780,6 +798,7 @@ function TEAM_ON(){ return !!(SETTINGS && SETTINGS.tourMode==='team'); }
 function teamFlow(){ return (SETTINGS && SETTINGS.teamFlow) || ((SETTINGS&&SETTINGS.teamManualNext===false)?'confirm':'refpick'); }
 let _lastSrv=null, _srvChgAt=0, _srvChgTO=null;   // Aufschlagwechsel-Anzeige
 // Best-of-Abzeichen (Bo3 blau / Bo5 orange); Text je nach Tablet-Sprache
+function tabLang(){ return (typeof I18N!=='undefined' && I18N.get && I18N.get()==='en')?'en':'de'; }
 function boLang(){ return (typeof I18N!=='undefined' && I18N.get && I18N.get()==='en')?'en':'de'; }
 function boNeed(bo){ return Math.floor((Number(bo)||3)/2)+1; }
 function boBadge(bo, big){ bo=Number(bo)||3; const n=boNeed(bo);
@@ -816,9 +835,9 @@ function showConfirmOverlay(){
 function resultYes(){ refConfirmed=true; hide('ovConfirm'); showDoneOverlay(); }
 function resultNo(){ hide('ovConfirm'); undoFinish(); }
 
-// ===== Match-Ende: 6-Sekunden-Undo-Fenster, danach gesperrt =====
+// ===== Match-Ende: 20-Sekunden-Undo-Fenster, danach gesperrt =====
 let finishTimer=null, finishLocked=false, finishFor=null, finishedAtTs=null;
-const UNDO_SECONDS=6;
+const UNDO_SECONDS=20;
 function finishFlow(){ onFinished(false); }        // aus Laden: als beendet -> sofort sperren
 function onFinished(local){
   showDoneOverlay();
@@ -827,7 +846,7 @@ function onFinished(local){
     return;
   }
   finishFor=match.id;
-  if(local){ finishedAtTs = finishedAtTs || Date.now(); startUndoWindow(); }   // gerade hier beendet -> 6s Undo
+  if(local){ finishedAtTs = finishedAtTs || Date.now(); startUndoWindow(); }   // gerade hier beendet -> 20s Undo
   else lockFinished();                             // schon beendet geladen -> sofort sperren
 }
 function startUndoWindow(){
@@ -1013,6 +1032,7 @@ function buildLocal(){       // aktuellen Stand lokal festhalten (überlebt Offl
   st.battery = BATTERY;                                                                        // Akkustand des Tablets
   st.physio = PHYSIO;                                                                          // Physio-Anforderung
   st.message = LEADMSG;                                                                         // Nachricht der Turnierleitung (bis bestätigt)
+  st.lang = tabLang();                                                                          // Sprache des Tablets -> Livestream-Anzeige dieses Courts
   const _rev=((OFF&&OFF.rev)||0)+1; st.lrev=_rev;                                               // lokale Revision (Reihenfolge der Stände)
   OFF = { matchId:match.id, record:recordSnapshot(match), state:st,
     finished:(M.status==='finished'?{result:M.resultString(),winner:M.matchWinner,score_text:M.setScores(),ending:M.ending||null}:null),
@@ -1067,6 +1087,9 @@ function mirrorState(){
   if(!match||!M) return null;
   const s=withTimer(M.serialize());
   delete s.history; delete s.decisions; delete s.rallies;
+  s.lang=tabLang();                                                      // Livestream übernimmt die Tablet-Sprache
+  const _ld=(M.decisions||[])[(M.decisions||[]).length-1];               // letzte Entscheidung sofort an die Anzeigen
+  s.lastDec=_ld?{t:_ld.t,type:_ld.type,player:_ld.player}:null;
   s.games=(s.games||[]).map(g=>({p1:g.p1,p2:g.p2,winner:g.winner,conduct:g.conduct||undefined}));
   s.gameBall1=(M.status==='playing')?(M.matchBall(1)?'match':(M.gameBall(1)?'game':'')):'';
   s.gameBall2=(M.status==='playing')?(M.matchBall(2)?'match':(M.gameBall(2)?'game':'')):'';
@@ -1188,7 +1211,7 @@ function render(){
         <div class="score">${s.g.p1}</div>
       </div>
       <div class="mid">
-        <button class="midbtn mid-undo" onclick="undo()">↶</button><div class="mid-label">Undo</div>
+        <button id="undoBtn" class="midbtn mid-undo locked" onclick="undo()">↶<span class="ucd" id="undoCd"></span></button><div class="mid-label">Undo</div>
         <button class="midbtn mid-timer" onclick="show('ovTimer')">⏱</button>
       </div>
       <div class="panel right" onclick="point(2)">
@@ -1225,6 +1248,7 @@ function render(){
   },0);
   Timer._paint();
   renderTieStrip();
+  paintUndo();
 }
 
 // ---- Teamturnier: Gesamtstand-Leiste + Begegnungs-Picker ----
@@ -1384,7 +1408,21 @@ function renderIdle(app){
 }
 
 // ============ AKTIONEN ============
-function point(who){ if(finishLocked) return; if(!M||M.status!=='playing') return; M.point(who); afterChange(); }
+function point(who){ if(finishLocked) return; if(!M||M.status!=='playing') return; M.point(who); undoOpen(); afterChange(); }
+// ===== Undo letzter Punkt: nur innerhalb von 20 s nach dem letzten Punkt (Vertipper), immer nur EIN Schritt =====
+// Die Turnierleitung (Kontrollseite) kann unabhängig davon jederzeit zurücknehmen.
+const UNDO_WINDOW_MS=20000;
+let UNDO_UNTIL=0;
+function undoOpen(){ UNDO_UNTIL=Date.now()+UNDO_WINDOW_MS; paintUndo(); }
+function undoAllowed(){ return Date.now()<UNDO_UNTIL; }
+function paintUndo(){
+  const left=Math.max(0,UNDO_UNTIL-Date.now()), on=left>0, sec=Math.ceil(left/1000);
+  const b=document.getElementById('undoBtn');
+  if(b){ b.classList.toggle('locked',!on); b.style.setProperty('--p', on?(left/UNDO_WINDOW_MS*100).toFixed(1):'0');
+    const cd=document.getElementById('undoCd'); const t=on?(sec+' s'):''; if(cd && cd.textContent!==t) cd.textContent=t; }
+  const r=document.querySelector('#ovRest .btn-undo'); if(r) r.disabled=!on;
+}
+setInterval(paintUndo, 250);
 function toggleServeSide(){ if(!M||M.status!=='playing') return; M.side=(M.side==='R')?'L':'R';
   if(M.serveStart && M.server) M.serveStart['p'+M.server]=M.side;   // Startseite für diesen Spieler merken (fängt er immer links an -> künftig gleich L)
   render(); sync(); }
@@ -1438,10 +1476,18 @@ function undoCore(){
   afterChange();
   return { wasBetween };
 }
-function undo(){ if(finishLocked) return; undoCore(); }
+function undo(){
+  if(finishLocked) return;
+  if(!undoAllowed()){ toast(T('Undo nur bis 20 s nach dem letzten Punkt')); return; }
+  // Kam der Punkt aus einer Entscheidung (Stroke / No Let), wird diese mit zurückgenommen (sonst bliebe sie im Livestream stehen)
+  try{ const d=M&&M.decisions; const ld=d&&d[d.length-1];
+    if(ld && (ld.type==='Stroke'||ld.type==='No Let') && ld.t>=UNDO_UNTIL-UNDO_WINDOW_MS-500) d.pop(); }catch(e){}
+  if(undoCore()){ UNDO_UNTIL=0; paintUndo(); }
+}
 function undoFromRest(){
   if(finishLocked || !M || M.status!=='between') return;
-  const r=undoCore();
+  if(!undoAllowed()){ toast(T('Undo nur bis 20 s nach dem letzten Punkt')); return; }
+  const r=undoCore(); if(r){ UNDO_UNTIL=0; paintUndo(); }
   if(r && M.status==='playing') toast('Satzende zurückgenommen · '+M.g.p1+' – '+M.g.p2, 3500);
 }
 function letDecide(what){ hide('ovLet'); if(what==='let') return; point(what); }
@@ -1505,7 +1551,7 @@ requestWake();
 // Echte Helligkeit nur im Fully Kiosk Browser (Android, JavaScript-Interface aktiv): fully.setScreenBrightness(0–255).
 // Normale Browser/PWA können die Hintergrundbeleuchtung NICHT steuern -> dort nur optische Abdunklung,
 // deutlich als „nur Anzeige“ gekennzeichnet (keine echte Helligkeitsregelung, keine gesicherte Stromersparnis).
-const BRT_LEVELS=[30,50,75], BRT_DEFAULT=30, BRT_KEY='squash_brt_c'+COURT+(VENUE?('_'+VENUE):'');
+const BRT_LEVELS=[30,50,75], BRT_DEFAULT=50, BRT_KEY='squash_brt_c'+COURT+(VENUE?('_'+VENUE):'');
 function brtNative(){ try{ return typeof fully!=='undefined' && fully && typeof fully.setScreenBrightness==='function'; }catch(e){ return false; } }
 function brtLoad(){ try{ return JSON.parse(localStorage.getItem(BRT_KEY)||'null'); }catch(e){ return null; } }
 let BRT=(brtLoad()||{}).level; if(BRT_LEVELS.indexOf(BRT)<0) BRT=BRT_DEFAULT;
@@ -1523,7 +1569,7 @@ function setBrightness(lv, matchId){
   try{ localStorage.setItem(BRT_KEY, JSON.stringify({ level:lv, matchId:(matchId!==undefined?matchId:(match?match.id:null)) })); }catch(e){}
   brtApply();
 }
-// Neues Match auf dem Tablet -> wieder 30 %. Gleiches Match (Reload, Phasenwechsel) -> Stufe bleibt.
+// Neues Match auf dem Tablet -> wieder 50 %. Gleiches Match (Reload, Phasenwechsel) -> Stufe bleibt.
 function brtForMatch(id){
   const st=brtLoad();
   if(!st || st.matchId!==id) setBrightness(BRT_DEFAULT, id); else brtApply();
@@ -1669,7 +1715,7 @@ function doRetire(winner){
   afterChange();
 }
 
-function startPlay(server){ hide('ovWarmup'); Timer.stop(); if(!matchStartedAtTs) matchStartedAtTs=Date.now(); M.startMatch(server); afterChange(); }
+function startPlay(server){ hide('ovWarmup'); Timer.stop(); if(!matchStartedAtTs) matchStartedAtTs=Date.now(); M.startMatch(server); undoOpen(); afterChange(); }
 function startNextGame(){ hide('ovRest'); Timer.stop(); M.startNextGame(); afterChange(); }
 function showRest(){
   const ov=document.getElementById('ovRest');
@@ -1797,7 +1843,7 @@ function applyFrom(record, state, isNew){
       p1:{name:record.player1_name,country:record.player1_country},
       p2:{name:record.player2_name,country:record.player2_country} });
     if(state) M.hydrate(state);
-    if(isNew) brtForMatch(record.id);
+    if(isNew){ brtForMatch(record.id); UNDO_UNTIL=0; }
     matchStartedAtTs = (state && state.matchStartedAt) || (isNew?null:matchStartedAtTs) || null;
     PHYSIO = (state && state.physio && !state.physio.ack) ? state.physio : (isNew?null:PHYSIO);
     injuryActive = !!(state && state.injury && state.injury.startedAt);
