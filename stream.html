@@ -688,8 +688,10 @@ function psaNameFont2(a,b){
 }
 function viewPsa(d){
   const fs=psaNameFont2(d.p1raw+(d.cc1?(' ('+d.cc1+')'):''), d.p2raw+(d.cc2?(' ('+d.cc2+')'):''));
-  const dot1=d.server===1?'<span class="ps-dot"></span>':'';
-  const dot2=d.server===2?'<span class="ps-dot"></span>':'';
+  // Aufschlag-Punkt immer bei BEIDEN Spielern rendern, beim Nicht-Aufschläger nur unsichtbar
+  // -> Namensfelder behalten bei Aufschlagwechsel ihre Breite, die Leiste verschiebt sich nicht
+  const dot1=`<span class="ps-dot"${d.server===1?'':' style="visibility:hidden"'}></span>`;
+  const dot2=`<span class="ps-dot"${d.server===2?'':' style="visibility:hidden"'}></span>`;
   const sets=(d.games||[]).map(g=>`<span class="ps-set">${g.p1}-${g.p2}</span>`).join('');
   // Satz-/Matchball
   const N=11, need=Math.floor((d.bestOf||3)/2)+1;
@@ -791,12 +793,12 @@ function viewScore(d){
   const sh1=d.shirt1||'#000', sh2=d.shirt2||'#000';
   return `<div class="sb">
     <div class="top">
-      <div class="name p1" style="background:${sh1};color:${txtOn(sh1)}">${flagSpan(d.c1,'flagimg','width:44px;height:30px',d.r1)}${d.p1}${d.server===1?'<span class="dot"></span>':''}</div>
+      <div class="name p1" style="background:${sh1};color:${txtOn(sh1)}">${flagSpan(d.c1,'flagimg','width:44px;height:30px',d.r1)}${d.p1}<span class="dot"${d.server===1?'':' style="visibility:hidden"'}></span></div>
       <div class="center">
         <div class="gp"><b>${d.g1}</b><b>${d.g2}</b></div>
         <div class="serve">${side}</div>
       </div>
-      <div class="name p2" style="background:${sh2};color:${txtOn(sh2)}">${d.server===2?'<span class="dot"></span>':''}${d.p2}${flagSpan(d.c2,'flagimg','width:44px;height:30px',d.r2)}</div>
+      <div class="name p2" style="background:${sh2};color:${txtOn(sh2)}"><span class="dot"${d.server===2?'':' style="visibility:hidden"'}></span>${d.p2}${flagSpan(d.c2,'flagimg','width:44px;height:30px',d.r2)}</div>
     </div>
     <div class="big">
       <div class="bigbox"><span class="n">${d.pts1}</span></div>
@@ -815,12 +817,12 @@ function viewFull(d){
       <span class="r">${cName()?escS(cName()):('Court: '+COURT)}&nbsp;&nbsp;${clock()}</span></div>
     <div class="rowline"><div class="frow">
       ${flagDiv(d.c1,'flagcell flagimg','',d.r1)}
-      <div class="name"><span class="t">${d.p1} <span class="nat">[${nat(d.c1)}]</span></span>${d.server===1?'<span class="dot"></span>':''}</div>
+      <div class="name"><span class="t">${d.p1} <span class="nat">[${nat(d.c1)}]</span></span><span class="dot"${d.server===1?'':' style="visibility:hidden"'}></span></div>
       <div class="cur">${d.mstatus==='playing'?d.pts1:0}</div></div>${setCells(cols1)}
     </div>
     <div class="rowline"><div class="frow">
       ${flagDiv(d.c2,'flagcell flagimg','',d.r2)}
-      <div class="name"><span class="t">${d.p2} <span class="nat">[${nat(d.c2)}]</span></span>${d.server===2?'<span class="dot"></span>':''}</div>
+      <div class="name"><span class="t">${d.p2} <span class="nat">[${nat(d.c2)}]</span></span><span class="dot"${d.server===2?'':' style="visibility:hidden"'}></span></div>
       <div class="cur">${d.mstatus==='playing'?d.pts2:0}</div></div>${setCells(cols2)}
     </div>
   </div>`;
@@ -833,11 +835,11 @@ function viewModern(d){
     ${decFlag(d)}
     ${flagDiv(d.c1,'flagtop flagimg','',d.r1)}
     <div class="mrow">
-      <div class="name skew"><span class="t">${d.p1}${d.server===1?' •':''}</span></div>
+      <div class="name skew"><span class="t">${d.p1}<span${d.server===1?'':' style="visibility:hidden"'}> •</span></span></div>
       <div class="cur skew"><span>${d.mstatus==='playing'?d.pts1:0}</span></div>${cells(cols1)}
     </div>
     <div class="mrow">
-      <div class="name skew"><span class="t">${d.p2}${d.server===2?' •':''}</span></div>
+      <div class="name skew"><span class="t">${d.p2}<span${d.server===2?'':' style="visibility:hidden"'}> •</span></span></div>
       <div class="cur skew"><span>${d.mstatus==='playing'?d.pts2:0}</span></div>${cells(cols2)}
     </div>
     ${flagDiv(d.c2,'flagbot flagimg','',d.r2)}
