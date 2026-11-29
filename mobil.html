@@ -301,6 +301,21 @@ $('tabs').addEventListener('click',e=>{
 });
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) poll(true); });
 
+// ---- Hochformat erzwingen, wenn die Seite in der installierten Schiri-App (PWA) geöffnet wurde ----
+// Android öffnet Links der Domain in der installierten App, deren Manifest Querformat vorgibt.
+// Im App-Fenster darf die Seite die Ausrichtung selbst sperren; im normalen Browser ist nichts nötig.
+function inApp(){
+  try{ return ['standalone','fullscreen','minimal-ui'].some(m=>matchMedia('(display-mode: '+m+')').matches) || navigator.standalone===true; }
+  catch(e){ return false; }
+}
+async function lockPortrait(){
+  if(!inApp()) return;
+  try{ if(screen.orientation && screen.orientation.lock) await screen.orientation.lock('portrait'); }
+  catch(e){ console.warn('[mobil] Hochformat-Sperre nicht möglich:', e && (e.message||e)); }
+}
+lockPortrait();
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) lockPortrait(); });
+
 // ---- Start ----
 if(!TID){
   paintSub(''); $('list').innerHTML=`<div class="empty">${esc(T('Link unvollständig: Turnier fehlt (?t=…).'))}</div>`;
